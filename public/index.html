@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dungeon Dice Duel</title>
+    <link rel="stylesheet" href="/index.css" />
+  </head>
+  <body>
+
+
+    <header class="site-header">
+      <div class="site-header__brand">
+        <div class="site-header__title-row">
+          <h1>Dungeon Dice Duel</h1>
+        </div>
+        <p id="greeting" class="header-status-message"></p>
+        <p id="header-choose-message" class="header-status-message">Start a match</p>
+      </div>
+      <div class="header-actions">
+        <button id="reset-btn" type="button">Reset dungeon</button>
+        <div class="rules-wrap">
+          <details class="rules-dropdown">
+            <summary class="rules-summary">Menu</summary>
+            <div class="rules-panel">
+              <nav class="header-dropdown-links" aria-label="Header menu links">
+                <a class="header-dropdown-btn" id="signup" href="/signup.html">Register</a>
+                <a class="header-dropdown-btn" id="login" href="/signin.html">Sign in</a>
+                <a class="header-dropdown-btn" id="stats" style="display: none" href="/stats.html">Stats</a>
+                <button class="header-dropdown-btn" id="logout-btn" type="button" style="display: none">
+                  Logout
+                </button>
+              </nav>
+              <h3 class="rules-heading" id="goal-label">Goal</h3>
+              <p id="goal-text">Reduce opponent HP to 0 before yours reaches 0.</p>
+              <h3 class="rules-heading">Dice and powers</h3>
+              <p>
+                Each hero has <strong>Attack Power</strong>, <strong>Defense Power</strong>, and
+                <strong>Max HP</strong>. Every round the server rolls four independent dice:
+              </p>
+              <ul class="rules-list">
+                <li>
+                  <strong>Attack roll</strong> for each side: a random integer from
+                  <strong>1</strong> up to and including that hero's Attack Power.
+                </li>
+                <li>
+                  <strong>Defense roll</strong> for each side: a random integer from
+                  <strong>1</strong> up to and including that hero's Defense Power.
+                </li>
+              </ul>
+              <h3 class="rules-heading">Damage</h3>
+              <p>Damage is never negative; if the calculation goes below zero, it counts as <strong>0</strong>.</p>
+              <ul class="rules-list">
+                <li>
+                  <strong>Damage to the opponent</strong> =
+                  your attack roll - opponent's defense roll.
+                </li>
+                <li>
+                  <strong>Damage to you</strong> =
+                  opponent's attack roll - your defense roll.
+                </li>
+              </ul>
+              <p>
+                Both amounts are applied in the <strong>same</strong> round. HP cannot go below 0.
+                When one side reaches 0 HP, the battle ends (if both reach 0 in the same round, it is a
+                draw).
+              </p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <main class="layout" id="game-layout">
+      <section class="status-panel status-panel--collapsed" id="status-panel">
+        <div class="status-messages">
+          <p id="status-message">Choose your hero below</p>
+          <p id="next-step-message" class="next-step-message"></p>
+        </div>
+        <div class="status-actions">
+          <button id="roll-panel-btn" type="button">Roll Round</button>
+        </div>
+        <section class="battle-arena" aria-label="Battle arena">
+          <div class="battle-slot" id="player-slot">
+            <p class="battle-label">You</p>
+            <div class="battle-card" data-empty="true">
+              <p class="battle-empty">Select a hero below</p>
+            </div>
+          </div>
+          <div class="battle-vs" aria-hidden="true">VS</div>
+          <div class="battle-slot" id="computer-slot">
+            <p class="battle-label">Opponent</p>
+            <div class="battle-card" data-empty="true">
+              <p class="battle-empty"></p>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="cards-grid" id="heroes-grid" aria-live="polite"></section>
+    </main>
+
+    <template id="hero-template">
+      <article class="monster-card">
+        <div class="monster-image-wrap">
+          <img class="monster-image" src="" alt="" />
+          <span class="monster-power-badge monster-power-badge--defense">D<span class="stat-defense-power"></span></span>
+          <span class="monster-power-badge monster-power-badge--attack">A<span class="stat-attack-power"></span></span>
+        </div>
+        <div class="card-content">
+          <h2 class="monster-name"></h2>
+          <p class="monster-hp"><strong>HP</strong> <span class="stat-max-hp"></span></p>
+        </div>
+      </article>
+    </template>
+
+    <div class="landing-overlay" id="landing-overlay" aria-hidden="true">
+      <div class="landing-modal" role="dialog" aria-modal="true" aria-labelledby="landing-title">
+        <h2 class="landing-modal__title" id="landing-title">Dungeon Dice Duel</h2>
+        <p class="landing-modal__subtitle" id="landing-greeting">Roll the dice. Battle for glory.</p>
+
+        <!-- Home: pick what to do -->
+        <section class="landing-view" id="landing-view-home" data-view="home">
+          <div class="landing-actions">
+            <button id="create-match-btn" type="button" class="landing-btn landing-btn--primary">
+              Create Match
+            </button>
+            <button id="join-match-btn" type="button" class="landing-btn">Join Match</button>
+          </div>
+
+          <div class="landing-divider"><span>Account</span></div>
+
+          <div class="landing-account" id="landing-account-guest">
+            <button type="button" class="landing-link" data-go="login">Sign in</button>
+            <span class="landing-account__sep">·</span>
+            <button type="button" class="landing-link" data-go="register">Register</button>
+          </div>
+          <div class="landing-account is-hidden" id="landing-account-user">
+            <button type="button" class="landing-link" id="landing-logout-btn">Log out</button>
+          </div>
+        </section>
+
+        <!-- Create: choose single player or multiplayer -->
+        <section class="landing-view is-hidden" id="landing-view-create" data-view="create">
+          <div class="landing-actions">
+            <button type="button" class="landing-btn landing-btn--primary landing-btn--stacked" id="mode-single-btn">
+              <span>Single player</span>
+              <span class="landing-btn__sub">Battle the computer</span>
+            </button>
+            <button type="button" class="landing-btn landing-btn--stacked" id="mode-multi-btn">
+              <span>Multiplayer</span>
+              <span class="landing-btn__sub">Invite a friend with a code</span>
+            </button>
+          </div>
+          <p class="create-match-status" id="create-match-status"></p>
+          <button type="button" class="landing-back" data-go="home">&larr; Back</button>
+        </section>
+
+        <!-- Invite: multiplayer host shares the code and waits for an opponent -->
+        <section class="landing-view is-hidden" id="landing-view-invite" data-view="invite">
+          <p class="landing-invite-label">Share this invite code with your opponent</p>
+          <div class="landing-invite-code" id="invite-code-display">------</div>
+          <button type="button" class="landing-btn" id="copy-invite-btn">Copy code</button>
+          <p class="create-match-status" id="invite-status">Waiting for an opponent to join&hellip;</p>
+          <button type="button" class="landing-back" data-go="home">&larr; Cancel</button>
+        </section>
+
+        <!-- Join: enter an invite code -->
+        <section class="landing-view is-hidden" id="landing-view-join" data-view="join">
+          <form class="landing-form" id="join-form">
+            <label for="invite-code">Invite code</label>
+            <input
+              id="invite-code"
+              name="inviteCode"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              maxlength="6"
+              placeholder="ABCDEF"
+              required
+            />
+            <button type="submit" class="landing-btn landing-btn--primary">Join match</button>
+          </form>
+          <p class="create-match-status" id="join-status"></p>
+          <button type="button" class="landing-back" data-go="home">&larr; Back</button>
+        </section>
+
+        <!-- Sign in -->
+        <section class="landing-view is-hidden" id="landing-view-login" data-view="login">
+          <form class="landing-form" id="modal-login-form" autocomplete="off">
+            <label for="modal-login-username">Username</label>
+            <input
+              id="modal-login-username"
+              name="username"
+              type="text"
+              pattern="^[a-zA-Z0-9_-]{1,20}$"
+              title="Use 1-20 letters, numbers, underscores, or hyphens."
+              required
+            />
+            <label for="modal-login-password">Password</label>
+            <input id="modal-login-password" name="password" type="password" required />
+            <button type="submit" class="landing-btn landing-btn--primary">Sign in</button>
+          </form>
+          <p class="create-match-status" id="modal-login-status"></p>
+          <button type="button" class="landing-back" data-go="home">&larr; Back</button>
+        </section>
+
+        <!-- Register -->
+        <section class="landing-view is-hidden" id="landing-view-register" data-view="register">
+          <form class="landing-form" id="modal-register-form" autocomplete="off">
+            <label for="modal-register-name">Full name</label>
+            <input id="modal-register-name" name="name" type="text" required />
+            <label for="modal-register-username">Username</label>
+            <input
+              id="modal-register-username"
+              name="username"
+              type="text"
+              pattern="^[a-zA-Z0-9_-]{1,20}$"
+              title="Use 1-20 letters, numbers, underscores, or hyphens."
+              required
+            />
+            <label for="modal-register-password">Password</label>
+            <input id="modal-register-password" name="password" type="password" required />
+            <button type="submit" class="landing-btn landing-btn--primary">Create account</button>
+          </form>
+          <p class="create-match-status" id="modal-register-status"></p>
+          <button type="button" class="landing-back" data-go="home">&larr; Back</button>
+        </section>
+      </div>
+    </div>
+
+    <script src="/index.js" type="module"></script>
+  </body>
+</html>

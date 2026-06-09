@@ -1,0 +1,40 @@
+# ---- Dependencies ----
+node_modules/
+
+# ---- Logs / diagnostics ----
+*.log
+npm-debug.log*
+logs/
+
+# ---- Environment / secrets ----
+.env
+.env.*
+!.env.example
+
+# ---- Database (runtime data, recreated by initDatabase) ----
+*.db
+*.sqlite
+*.sqlite3
+database.db
+
+# ---- TypeScript build output ----
+# No `outDir` is set, so tsc emits compiled files next to the .ts sources.
+# Ignore those generated artifacts everywhere, then re-include hand-written ones.
+*.js
+*.d.ts
+*.js.map
+*.d.ts.map
+*.tsbuildinfo
+
+# Hand-written front-end scripts and ambient types are real source — keep them.
+!public/*.js
+!express.d.ts
+
+# ---- Editor / OS cruft ----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- Local agent config ----
+.claude/
