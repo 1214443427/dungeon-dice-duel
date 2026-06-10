@@ -4,6 +4,8 @@ import session from 'express-session'
 import { authRouter } from './routes/authRoute.js';
 import { meRouter } from './routes/meRoute.js';
 import { matchRouter } from './routes/matchRoute.js';
+import { createServer } from 'http'
+import { setupWebSocketServer } from './services/wsManager.js'
 
 declare module 'express-session' {
   interface SessionData {
@@ -28,6 +30,10 @@ app.use("/api/match", matchRouter)
 app.use("/api/matches", gameRouter)
 app.use("/api/auth/me", meRouter)
 
-app.listen(PORT, ()=>{
-    console.log("listening on port: ", PORT)
-})
+// app.listen(PORT, ()=>{
+//     console.log("listening on port: ", PORT)
+// })
+
+const httpServer = createServer(app)
+setupWebSocketServer(httpServer)
+httpServer.listen(PORT, () => console.log("listening on port: ", PORT))

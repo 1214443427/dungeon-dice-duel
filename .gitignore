@@ -28,6 +28,7 @@ database.db
 
 # Hand-written front-end scripts and ambient types are real source — keep them.
 !public/*.js
+!public/js/*.js
 !express.d.ts
 
 # ---- Editor / OS cruft ----

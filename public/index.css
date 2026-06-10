@@ -1,12 +1,19 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&display=swap');
+
 :root {
-  --bg: #17161f;
-  --surface: #23212d;
-  --surface-2: #2d2a39;
-  --text: #f4f4f8;
-  --muted: #c6c1d9;
-  --accent: #f3bc5f;
-  --accent-2: #d97842;
-  --danger: #ff6b7a;
+  --bg: #14100b;
+  --surface: #221a12;
+  --surface-2: #2b2117;
+  --text: #f0e6d2;
+  --muted: #b8a888;
+  --accent: #e8a33d; /* torch gold */
+  --accent-2: #c4571f; /* ember orange */
+  --danger: #e25b4a;
+  --border: #5a452a; /* aged bronze */
+  --border-strong: #8a6a3b;
+  --ink: #1d1408; /* dark text on gold buttons */
+  --font-display: 'Cinzel', 'Times New Roman', serif;
+  --font-body: 'Alegreya', Georgia, serif;
 }
 
 * {
@@ -15,10 +22,26 @@
 
 body {
   margin: 0;
-  font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
-  background: radial-gradient(circle at top, #2c2136 0%, var(--bg) 55%);
+  font-family: var(--font-body);
+  font-size: 1.02rem;
   color: var(--text);
   min-height: 100vh;
+  background-color: var(--bg);
+  /* Torch glow in the upper corners, vignette below, faint stonework banding. */
+  background-image:
+    radial-gradient(ellipse 55% 38% at 12% -4%, rgba(232, 163, 61, 0.14), transparent 65%),
+    radial-gradient(ellipse 55% 38% at 88% -4%, rgba(217, 120, 66, 0.12), transparent 65%),
+    radial-gradient(ellipse 100% 60% at 50% 115%, rgba(0, 0, 0, 0.55), transparent 60%),
+    repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.014) 0 2px, transparent 2px 5px),
+    linear-gradient(180deg, #1c150c 0%, var(--bg) 38%);
+  background-attachment: fixed;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: 0.04em;
 }
 
 .site-header {
@@ -28,8 +51,11 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 0.85rem 1.5rem;
-  border-bottom: 1px solid #3f3f5d;
-  background: rgba(24, 24, 38, 0.85);
+  border-bottom: 2px solid var(--border);
+  background: linear-gradient(180deg, rgba(38, 29, 18, 0.94), rgba(24, 18, 11, 0.92));
+  box-shadow:
+    0 1px 0 rgba(232, 163, 61, 0.14),
+    0 12px 30px rgba(0, 0, 0, 0.45);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -46,8 +72,15 @@ body {
 
 .site-header h1 {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.5rem;
   line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  background: linear-gradient(180deg, #f6d27a 20%, #c8862a 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
 }
 
 .site-header__title-row {
@@ -76,7 +109,7 @@ body {
 }
 
 .header-goal strong {
-  color: #e8e4f5;
+  color: var(--text);
   font-weight: 800;
 }
 
@@ -90,32 +123,40 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 0.75rem;
+  border-radius: 0.55rem;
   padding: 0.65rem 1rem;
-  font-size: 0.95rem;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
   font-weight: 700;
-  color: #12121c;
+  letter-spacing: 0.05em;
+  color: var(--accent);
   text-decoration: none;
-  background: linear-gradient(135deg, #c4b5fd, #8b5cf6);
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #362a1a, #261d11);
 }
 
 .header-link-btn:hover {
-  filter: brightness(1.05);
+  filter: brightness(1.15);
 }
 
 button {
-  border: 0;
-  border-radius: 0.75rem;
-  padding: 0.65rem 1rem;
-  font-size: 0.95rem;
+  border: 1px solid #7c5f33;
+  border-radius: 0.55rem;
+  padding: 0.6rem 1rem;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  color: #12121c;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  color: var(--ink);
+  background: linear-gradient(180deg, #f0c465, #cd8c2e 55%, #a96f1f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 2px 6px rgba(0, 0, 0, 0.4);
 }
 
 button:hover:not(:disabled) {
-  filter: brightness(1.05);
+  filter: brightness(1.08);
 }
 
 button:disabled {
@@ -125,7 +166,10 @@ button:disabled {
 }
 
 #reset-btn {
-  background: linear-gradient(135deg, #ffa06f, #ff6b7a);
+  color: #ffefdf;
+  border-color: #8a3b1c;
+  background: linear-gradient(180deg, #d96f3c, #a93c1c 60%, #8a2e14);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .layout {
@@ -135,8 +179,11 @@ button:disabled {
 }
 
 .status-panel {
-  background: var(--surface);
-  border: 1px solid #404066;
+  background: linear-gradient(180deg, #261d12, #1e1710);
+  border: 1px solid var(--border);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 163, 61, 0.08),
+    0 10px 28px rgba(0, 0, 0, 0.4);
   border-radius: 0.85rem;
   padding: 0.5rem 1rem 0.75rem;
   margin-bottom: 1.1rem;
@@ -170,8 +217,10 @@ button:disabled {
 .status-messages {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 0.22rem;
-  margin: 0 0 0.22rem;
+  margin: 0.3rem 0 0.1rem;
 }
 
 .status-messages p {
@@ -193,12 +242,14 @@ button:disabled {
 }
 
 .next-step-message {
-  color: #efe7ff;
+  color: #f6e7c0;
   font-weight: 700;
 }
 
 .status-actions {
-  margin: 0.5rem 0 0.65rem;
+  display: flex;
+  justify-content: center;
+  margin: 0.65rem 0 0.4rem;
 }
 
 #roll-panel-btn {
@@ -206,7 +257,14 @@ button:disabled {
   overflow: hidden;
   width: 100%;
   max-width: 360px;
-  background: linear-gradient(135deg, #89d3ff, #75e5c8);
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #f6d27a, #d99a32 55%, #b3791f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 18px rgba(232, 163, 61, 0.25),
+    0 3px 8px rgba(0, 0, 0, 0.45);
 }
 
 #roll-panel-btn::after {
@@ -242,7 +300,7 @@ button:disabled {
 }
 
 .battle-arena {
-  margin-top: 0.65rem;
+  margin-top: 0.35rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 0.85rem;
@@ -252,33 +310,49 @@ button:disabled {
 .battle-vs {
   align-self: center;
   justify-self: center;
+  font-family: var(--font-display);
   font-weight: 900;
   letter-spacing: 0.12em;
-  color: var(--muted);
-  opacity: 0.9;
+  color: var(--accent);
+  text-shadow: 0 0 14px rgba(232, 163, 61, 0.45);
+}
+
+/* Crossed swords above the VS marker. */
+.battle-vs::before {
+  content: '⚔';
+  display: block;
+  text-align: center;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  filter: drop-shadow(0 0 8px rgba(232, 163, 61, 0.4));
 }
 
 .battle-slot {
-  border: 1px solid #404066;
+  border: 1px solid var(--border);
   border-radius: 0.9rem;
   padding: 0.32rem 0.65rem 0.65rem;
-  background: rgba(47, 47, 74, 0.4);
+  background: rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.45);
   min-height: 210px;
   min-width: 0;
 }
 
 .battle-label {
   margin: 0 0 0.32rem;
-  color: var(--muted);
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .battle-card {
   --blood-fill: 0%;
   border-radius: 0.9rem;
   overflow: hidden;
-  border: 1px solid #4b4b74;
-  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  background: linear-gradient(180deg, #2e2417, #251c11);
   min-height: 188px;
   height: auto;
   width: 100%;
@@ -308,7 +382,7 @@ button:disabled {
   max-height: 188px;
   min-width: 0;
   align-self: start;
-  background: #1b1b2d;
+  background: #171109;
 }
 
 .battle-card-avatar::after {
@@ -340,7 +414,8 @@ button:disabled {
   grid-template-columns: 1fr;
   grid-template-rows: auto;
   grid-template-areas: none;
-  background: rgba(36, 36, 58, 0.6);
+  background: rgba(22, 16, 9, 0.6);
+  border-style: dashed;
 }
 
 .battle-card--defeated {
@@ -365,7 +440,10 @@ button:disabled {
   grid-area: name;
   margin: 0;
   padding: 0.55rem 0.6rem 0.25rem;
-  font-weight: 900;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #f0d9a4;
   white-space: nowrap;
   justify-self: end;
   text-align: right;
@@ -536,6 +614,7 @@ button:disabled {
   }
 }
 
+/* Dice tiles styled like carved bone. */
 .stat-roll-tile {
   display: inline-flex;
   align-items: center;
@@ -546,13 +625,14 @@ button:disabled {
   font-size: 1.45rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #f4f2ff;
-  background: linear-gradient(145deg, #2f2848, #3d3558);
-  border: 1px solid #6b6394;
+  color: #2a1f12;
+  background: linear-gradient(145deg, #f4ead0, #d9c79a);
+  border: 1px solid #b59f72;
   border-radius: 0.55rem;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 2px 6px rgba(0, 0, 0, 0.25);
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 4px rgba(120, 90, 40, 0.25),
+    0 2px 6px rgba(0, 0, 0, 0.45);
 }
 
 .stat-roll-range {
@@ -647,12 +727,28 @@ button:disabled {
   gap: 0.85rem;
 }
 
+/* Carved section heading above the hero roster. */
+.cards-grid::before {
+  content: '⚜ Choose Your Champion ⚜';
+  grid-column: 1 / -1;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  opacity: 0.85;
+  padding: 0.25rem 0 0.1rem;
+  text-shadow: 0 0 12px rgba(232, 163, 61, 0.3);
+}
+
 .monster-card {
-  background: var(--surface-2);
-  border: 1px solid #4b4b74;
+  background: linear-gradient(180deg, #2c2316, #221a10);
+  border: 1px solid var(--border);
   border-radius: 1rem;
   overflow: hidden;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   cursor: pointer;
   transition:
     transform 0.12s ease,
@@ -662,12 +758,17 @@ button:disabled {
 
 .monster-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+  border-color: var(--border-strong);
+  box-shadow:
+    0 10px 22px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(232, 163, 61, 0.18);
 }
 
 .monster-card.selected {
-  border-color: var(--accent-2);
-  box-shadow: 0 0 0 2px rgba(92, 224, 216, 0.35);
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px rgba(232, 163, 61, 0.45),
+    0 0 24px rgba(232, 163, 61, 0.25);
 }
 
 /* Multiplayer: heroes can't be reselected once the battle is underway. */
@@ -693,7 +794,7 @@ button:disabled {
   margin-left: 0.4rem;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #75e5c8;
+  color: #b2d98a;
 }
 
 /* Dice roll: jitter the roll tiles when a roll lands. */
@@ -756,6 +857,7 @@ button:disabled {
   justify-content: center;
   text-align: center;
   padding: 1rem;
+  font-family: var(--font-display);
   font-size: clamp(2.2rem, 9vw, 5.5rem);
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -779,8 +881,8 @@ button:disabled {
 }
 
 .result-banner--draw {
-  color: #e8e4f5;
-  text-shadow: 0 0 24px rgba(200, 200, 230, 0.5);
+  color: #ece2cb;
+  text-shadow: 0 0 24px rgba(230, 215, 180, 0.5);
 }
 
 @keyframes bannerPop {
@@ -804,7 +906,7 @@ button:disabled {
   height: 150px;
   object-fit: cover;
   display: block;
-  background: #1b1b2d;
+  background: #171109;
 }
 
 .monster-image-wrap {
@@ -827,12 +929,12 @@ button:disabled {
 
 .monster-power-badge--defense {
   left: 0.45rem;
-  background: linear-gradient(135deg, #93c5fd, #60a5fa);
+  background: linear-gradient(135deg, #aebfd0, #677f96);
 }
 
 .monster-power-badge--attack {
   right: 0.45rem;
-  background: linear-gradient(135deg, #f9a8d4, #fb7185);
+  background: linear-gradient(135deg, #f2a35e, #c4571f);
 }
 
 .card-content {
@@ -842,6 +944,7 @@ button:disabled {
 .monster-name {
   margin: 0 0 0.35rem;
   font-size: 1rem;
+  color: #f0d9a4;
 }
 
 .monster-hp {
@@ -861,15 +964,16 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  border: 0;
-  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
   padding: 0.65rem 1rem;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 700;
+  letter-spacing: 0.05em;
   cursor: pointer;
-  color: #12121c;
-  background: linear-gradient(135deg, #c4b5fd, #8b5cf6);
-  font-family: inherit;
+  color: var(--accent);
+  background: linear-gradient(180deg, #362a1a, #261d11);
+  font-family: var(--font-display);
 }
 
 .rules-summary::-webkit-details-marker {
@@ -882,7 +986,7 @@ button:disabled {
   height: 0;
   border-left: 0.28rem solid transparent;
   border-right: 0.28rem solid transparent;
-  border-top: 0.38rem solid rgba(18, 18, 28, 0.75);
+  border-top: 0.38rem solid rgba(232, 163, 61, 0.8);
   margin-left: 0.1rem;
   transition: transform 0.15s ease;
 }
@@ -910,7 +1014,7 @@ button:disabled {
   padding: 1rem 1.1rem;
   margin: 0;
   background: var(--surface);
-  border: 1px solid #404066;
+  border: 1px solid var(--border);
   border-radius: 0.85rem;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
   z-index: 200;
@@ -925,7 +1029,7 @@ button:disabled {
   width: 100%;
   margin-bottom: 0.9rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1px solid #404066;
+  border-bottom: 1px solid var(--border);
 }
 
 .header-dropdown-btn {
@@ -934,15 +1038,19 @@ button:disabled {
   justify-content: center;
   min-width: 6.5rem;
   padding: 0.45rem 0.75rem;
-  border-radius: 0.6rem;
-  color: #12121c;
+  border-radius: 0.5rem;
+  border: 1px solid #7c5f33;
+  color: var(--ink);
   text-decoration: none;
+  font-family: var(--font-display);
   font-weight: 700;
-  background: linear-gradient(135deg, #c4b5fd, #8b5cf6);
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #f0c465, #cd8c2e 55%, #a96f1f);
 }
 
 .header-dropdown-btn:hover {
-  filter: brightness(1.05);
+  filter: brightness(1.08);
 }
 
 /* When only logout is visible, keep it aligned to the far right. */
@@ -994,7 +1102,7 @@ button:disabled {
   width: min(100%, 26rem);
   padding: 1.5rem;
   background: var(--surface);
-  border: 1px solid #404066;
+  border: 1px solid var(--border);
   border-radius: 0.9rem;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
 }
@@ -1016,15 +1124,15 @@ button:disabled {
 
 .auth-form input {
   width: 100%;
-  border: 1px solid #56567e;
+  border: 1px solid var(--border-strong);
   border-radius: 0.65rem;
   padding: 0.65rem 0.75rem;
-  background: #1d1c28;
+  background: #1a130c;
   color: var(--text);
 }
 
 .auth-form input:focus {
-  outline: 2px solid rgba(139, 92, 246, 0.55);
+  outline: 2px solid rgba(232, 163, 61, 0.55);
   outline-offset: 1px;
 }
 
@@ -1044,7 +1152,9 @@ button:disabled {
   position: fixed;
   inset: 0;
   padding: 1.25rem;
-  background: rgba(0, 0, 0, 0.72);
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 0%, rgba(232, 163, 61, 0.07), transparent 60%),
+    rgba(9, 6, 3, 0.8);
   backdrop-filter: blur(6px);
   align-items: center;
   justify-content: center;
@@ -1058,23 +1168,47 @@ button:disabled {
 .landing-modal {
   width: min(100%, 26rem);
   padding: 2rem 1.75rem;
-  background: var(--surface);
-  border: 1px solid #404066;
+  background:
+    radial-gradient(ellipse 90% 40% at 50% 0%, rgba(232, 163, 61, 0.08), transparent 70%),
+    linear-gradient(180deg, #2a2114, #1d1610);
+  border: 1px solid var(--border-strong);
   border-radius: 1.2rem;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+  box-shadow:
+    0 0 0 4px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(232, 163, 61, 0.15),
+    0 24px 70px rgba(0, 0, 0, 0.65);
   text-align: center;
 }
 
 .landing-modal__title {
   margin: 0 0 0.35rem;
-  font-size: 1.7rem;
-  color: var(--text);
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  background: linear-gradient(180deg, #f6d27a 20%, #c8862a 85%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.6));
 }
 
 .landing-modal__subtitle {
   margin: 0 0 1.5rem;
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: 0.98rem;
+  font-style: italic;
+}
+
+/* Ornamental divider under the subtitle. */
+.landing-modal__subtitle::after {
+  content: '⚔';
+  display: block;
+  margin-top: 0.8rem;
+  font-style: normal;
+  color: var(--accent);
+  opacity: 0.75;
+  font-size: 1.05rem;
 }
 
 .landing-view {
@@ -1096,7 +1230,7 @@ button:disabled {
   padding: 0.85rem 1.25rem;
   font-size: 1rem;
   font-weight: 700;
-  border: 1px solid #56567e;
+  border: 1px solid var(--border-strong);
   border-radius: 0.8rem;
   color: var(--text);
   background: var(--surface-2);
@@ -1114,9 +1248,12 @@ button:disabled {
 }
 
 .landing-btn--primary {
-  border: none;
-  color: #11121e;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: 1px solid #7c5f33;
+  color: var(--ink);
+  background: linear-gradient(180deg, #f0c465, #cd8c2e 55%, #a96f1f);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 0 16px rgba(232, 163, 61, 0.2);
 }
 
 .landing-btn--stacked {
@@ -1140,14 +1277,16 @@ button:disabled {
 }
 
 .landing-invite-code {
+  font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 900;
   letter-spacing: 0.35em;
   /* nudge so the trailing letter-spacing doesn't visually off-center the code */
   text-indent: 0.35em;
   color: var(--accent);
-  background: #1d1c28;
-  border: 1px dashed #56567e;
+  text-shadow: 0 0 16px rgba(232, 163, 61, 0.35);
+  background: #161009;
+  border: 1px dashed var(--border-strong);
   border-radius: 0.7rem;
   padding: 0.75rem 0.5rem;
   user-select: all;
@@ -1168,7 +1307,7 @@ button:disabled {
   content: '';
   flex: 1;
   height: 1px;
-  background: #404066;
+  background: var(--border);
 }
 
 .landing-account {
@@ -1190,6 +1329,7 @@ button:disabled {
   padding: 0.35rem 0.4rem;
   background: none;
   border: none;
+  box-shadow: none;
   color: var(--accent);
   font-size: 0.95rem;
   font-weight: 700;
@@ -1215,16 +1355,16 @@ button:disabled {
 
 .landing-form input {
   width: 100%;
-  border: 1px solid #56567e;
+  border: 1px solid var(--border-strong);
   border-radius: 0.65rem;
   padding: 0.65rem 0.75rem;
-  background: #1d1c28;
+  background: #1a130c;
   color: var(--text);
   font-family: inherit;
 }
 
 .landing-form input:focus {
-  outline: 2px solid rgba(139, 92, 246, 0.55);
+  outline: 2px solid rgba(232, 163, 61, 0.55);
   outline-offset: 1px;
 }
 
@@ -1245,6 +1385,7 @@ button:disabled {
   padding: 0.25rem;
   background: none;
   border: none;
+  box-shadow: none;
   color: var(--muted);
   font-weight: 700;
   cursor: pointer;
@@ -1260,4 +1401,199 @@ button:disabled {
   font-size: 0.9rem;
   color: var(--accent-2);
   min-height: 1.2rem;
+}
+
+/* Hero selection grid is hidden while a battle is in progress. */
+.cards-grid.is-hidden {
+  display: none;
+}
+
+/* Inline combat log — aged parchment panel between the arena and the roll button. */
+.combat-log {
+  display: none;
+  margin: 0.75rem 0 0.25rem;
+  padding: 0.8rem 1.2rem 0.75rem;
+  background:
+    radial-gradient(ellipse 120% 90% at 50% 0%, rgba(255, 250, 230, 0.35), transparent 60%),
+    linear-gradient(180deg, #efe3c2, #e0cd9e);
+  border: 2px solid #6b4f2a;
+  border-radius: 0.6rem;
+  box-shadow:
+    inset 0 0 0 3px #cdb98c,
+    inset 0 0 46px rgba(120, 90, 40, 0.3),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  animation: combatLogIn 0.18s ease-out;
+}
+
+.combat-log.is-open {
+  display: block;
+}
+
+@keyframes combatLogIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.combat-log__title {
+  margin: 0 0 0.5rem;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #8a3b1c;
+  border-bottom: 1px solid rgba(107, 79, 42, 0.4);
+  padding-bottom: 0.4rem;
+}
+
+.combat-log__text {
+  margin: 0;
+  min-height: 4.3em;
+  white-space: pre-line;
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 1.04rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #2f2210;
+}
+
+/* Blinking quill caret while the text is still typing out. */
+.combat-log.is-typing .combat-log__text::after {
+  content: '▌';
+  margin-left: 0.1em;
+  color: #8a3b1c;
+  animation: caretBlink 0.8s steps(1) infinite;
+}
+
+@keyframes caretBlink {
+  50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combat-log,
+  .combat-log.is-typing .combat-log__text::after {
+    animation: none;
+  }
+}
+
+/* ===== Mobile layout (matches the approved mockup) ===== */
+@media (max-width: 720px) {
+  .site-header {
+    padding: 0.6rem 1rem;
+    gap: 0.6rem;
+  }
+
+  .site-header h1 {
+    font-size: 1.15rem;
+  }
+
+  /* Bottom padding keeps content clear of the sticky roll bar. */
+  .layout {
+    padding: 0.85rem 0.85rem 6.5rem;
+  }
+
+  /* Arena: two compact cards side by side, swords floating between them. */
+  .battle-arena {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    position: relative;
+  }
+
+  .battle-vs {
+    position: absolute;
+    left: 50%;
+    top: 0.15rem;
+    transform: translateX(-50%);
+    z-index: 2;
+    font-size: 0.68rem;
+  }
+
+  .battle-vs::before {
+    font-size: 1.05rem;
+  }
+
+  .battle-slot {
+    min-height: 0;
+    padding: 0.3rem 0.45rem 0.5rem;
+  }
+
+  .battle-card-avatar {
+    height: min(140px, 38vw);
+    min-height: min(140px, 38vw);
+    max-height: min(150px, 40vw);
+  }
+
+  .battle-card-name {
+    white-space: normal;
+    font-size: 0.95rem;
+  }
+
+  .battle-stat-row {
+    grid-template-columns: auto auto auto;
+    column-gap: 0.3rem;
+    font-size: 0.85rem;
+  }
+
+  .stat-roll-tile {
+    min-width: 2.3rem;
+    min-height: 2.05rem;
+    font-size: 1.15rem;
+  }
+
+  .damage-float {
+    font-size: 1.6rem;
+  }
+
+  /* The roll button lives in a sticky bar at the bottom, within thumb reach. */
+  .status-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    margin: 0;
+    padding: 0.6rem 0.85rem calc(0.6rem + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(28, 21, 12, 0.92), rgba(20, 15, 9, 0.97));
+    border-top: 1px solid var(--border);
+    box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(6px);
+  }
+
+  #roll-panel-btn {
+    max-width: none;
+  }
+
+  /* Don't leave the fixed bar floating when the panel is collapsed (pre-game). */
+  .status-panel--collapsed .status-actions {
+    display: none;
+  }
+
+  .combat-log {
+    padding: 0.7rem 0.85rem 0.6rem;
+  }
+
+  .combat-log__text {
+    font-size: 0.98rem;
+  }
+
+  /* Hero roster: two compact columns. */
+  .cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.6rem;
+  }
+
+  .monster-image {
+    height: 120px;
+  }
+
+  /* Rules/menu dropdown spans the screen instead of overflowing it. */
+  .rules-panel {
+    position: fixed;
+    left: 0.75rem;
+    right: 0.75rem;
+    top: 4.4rem;
+    width: auto;
+  }
 }

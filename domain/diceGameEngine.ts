@@ -8,7 +8,7 @@ export type Engine = {
     getHeroById: (heroId: number | string) => Hero | null;
     chooseComputerHero: (playerHeroId: number | string) => Hero | null;
     /** Single-player: human (p1) picks a hero, computer (p2) is auto-chosen. */
-    startBattle: (playerHeroId: number | string) => StartBattleResult;
+    startBattle: (playerHeroId: number | string, token?: string) => StartBattleResult;
     playRound: (token: string) => PlayRoundResult;
     resetBattle: () => void;
     /** Multiplayer: claim an open human seat for the given token. */
@@ -122,6 +122,8 @@ export interface MatchState {
   lastRound: RoundRolls | null;
   /** Which seat the requesting token occupies, if any. */
   youAre: Seat | null;
+  /** The caller's own committed dice for the current, not-yet-resolved round. */
+  yourRolls: DiceRolls | null;
   message: string;
 }
 
@@ -134,7 +136,7 @@ interface SeatState {
   rolls: DiceRolls
 }
 
-interface DiceRolls {
+export interface DiceRolls {
   attackRoll: number,
   defenseRoll: number,
 }
@@ -239,7 +241,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
 
   // ===== Single-player API (p1 = human, p2 = computer) =====
 
-  const startBattle = (playerHeroId: number | string): StartBattleResult => {
+  const startBattle = (playerHeroId: number | string, token?: string): StartBattleResult => {
     const playerHero = getHeroById(playerHeroId);
     if (!playerHero) {
       return { code: 'HERO_NOT_FOUND', error: 'Hero not found.' };
@@ -250,7 +252,8 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
       return { code: 'NO_OPPONENT', error: 'No available opponent.' };
     }
 
-    seats.p1 = { token: seats.p1.token, isComputer: false, hero: playerHero, hp: playerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
+    // Claim p1 for the caller so getState(token) can report youAre in single player.
+    seats.p1 = { token: token ?? seats.p1.token, isComputer: false, hero: playerHero, hp: playerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
     seats.p2 = { token: COMPUTER_TOKEN, isComputer: true, hero: computerHero, hp: computerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
     lastRound = null;
     phase = 'in_progress';
@@ -346,13 +349,21 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
   };
 
   const resetBattle = (): void => {
-    seats.p1.hero = null;
-    seats.p1.hp = 0;
-    seats.p2.hero = null;
-    seats.p2.hp = 0;
+    resetPlayer("p1")
+    resetPlayer("p2")
     lastRound = null;
     phase = 'lobby';
   };
+
+  const resetPlayer = (player: "p1"|"p2"): void => {
+    seats[player].hero = null
+    seats[player].hp = 0;
+    seats[player].rolled = false;
+    seats[player].rolls = {
+      attackRoll: 0,
+      defenseRoll: 0
+    }
+  }
 
   // ===== Multiplayer API (p1 and p2 are both humans) =====
 
@@ -423,6 +434,8 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
   function getState(token?: string | null): MatchState {
     const youAre = token ? seatForToken(token) : null;
     const outcome = neutralOutcome();
+    // Your own committed dice for the current unresolved round (resolveRound clears `rolled`).
+    const yourRolls = youAre && seats[youAre].rolled ? seats[youAre].rolls : null;
 
     let message: string;
     if (phase === 'lobby') {
@@ -448,6 +461,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
       seats: { p1: toPublicSeat('p1'), p2: toPublicSeat('p2') },
       lastRound,
       youAre,
+      yourRolls,
       message,
     };
   }

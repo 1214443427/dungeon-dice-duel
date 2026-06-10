@@ -2,6 +2,8 @@ import type { NextFunction, Request, Response } from "express";
 import { matchManager } from "../services/matchManager.js";
 import type { Engine, GameMode, JoinSeatResult, MatchState } from "../domain/diceGameEngine.js";
 import type { SessionData } from "express-session";
+import { wsManager } from "../services/wsManager.js";
+import { createNewRuns } from "../db/runs.js";
 
 /**
  * Identify the human occupying a seat across polling requests.
@@ -11,13 +13,28 @@ export function playerToken(req: Request): string {
     return req.session.userId != null ? `user:${req.session.userId}` : `sid:${req.sessionID}`;
 }
 
+export function tokenToPlayerId(token: string): string | undefined {
+    return token.split(":").pop()
+}
+
 export function createMatch(req: Request, res: Response) {
     try {
         // Accept ?mode=multi (query) or { mode } (body); default to single-player.
         const raw = (req.query.mode ?? req.body?.mode) as string | undefined;
         const mode: GameMode = raw === 'multi' ? 'multi' : 'single';
+        const session = req.session
 
         const { matchId, inviteCode } = matchManager.createMatch(mode);
+        if(!session.runId && !session.isGuest){
+            if(session.userId){
+                const result = createNewRuns(session.userId)
+                if(result.success){
+                    session.runId = result.runId
+                }else{
+                    return res.status(500).json({message: result.message})
+                }
+            }
+        }
         res.status(201).json({
             message: "Match created successfully",
             matchId,
@@ -66,6 +83,8 @@ export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session
                 const status = result.code === "MATCH_FULL" ? 409 : 400
                 return res.status(status).json({message : result.error})
             }else{
+                // Per-token state so each client keeps its own `youAre` perspective.
+                wsManager.broadcast(matchId, (token)=>game.getState(token))
                 return res.json({matchId: matchId, inviteCode: inviteCode, seat: result.seat})
             }
         }

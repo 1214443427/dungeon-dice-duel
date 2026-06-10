@@ -2,11 +2,12 @@ import type { Request, Response } from "express"
 import { findExistingUser } from "../db/auth.js";
 import { getRunsByUserId } from "../db/runs.js";
 import { customAlphabet } from "nanoid";
+import { playerToken } from "./matchController.js";
 
 export function getLoggedUser(req: Request, res: Response){
     const session = req.session
     if(session.isGuest){
-        return res.json({ "isLoggedIn": false })
+        return res.json({ "isLoggedIn": false, "token": playerToken(req)})
     }
     if(session.userId){
         const result = findExistingUser(session.userId)
@@ -14,7 +15,8 @@ export function getLoggedUser(req: Request, res: Response){
             return res.json(
                 { 
                     "isLoggedIn": true, 
-                    "name": result.data?.username
+                    "name": result.data?.username,
+                    "token": playerToken(req)
                 })
         }else if(result.message === "User not found"){
             return res.status(404).json(result.message)
@@ -24,7 +26,7 @@ export function getLoggedUser(req: Request, res: Response){
     }else{
         session.userId = Number(customAlphabet('0123456789', 10)());
         session.isGuest = true;
-        return res.json({ "isLoggedIn": false })
+        return res.json({ "isLoggedIn": false, "token": playerToken(req)})
     }
 }
 

@@ -73,13 +73,6 @@
 
     <main class="layout" id="game-layout">
       <section class="status-panel status-panel--collapsed" id="status-panel">
-        <div class="status-messages">
-          <p id="status-message">Choose your hero below</p>
-          <p id="next-step-message" class="next-step-message"></p>
-        </div>
-        <div class="status-actions">
-          <button id="roll-panel-btn" type="button">Roll Round</button>
-        </div>
         <section class="battle-arena" aria-label="Battle arena">
           <div class="battle-slot" id="player-slot">
             <p class="battle-label">You</p>
@@ -95,6 +88,17 @@
             </div>
           </div>
         </section>
+        <div class="combat-log" id="combat-log" aria-hidden="true">
+          <p class="combat-log__title">&#128220; Round Result</p>
+          <p class="combat-log__text" id="combat-log-text" aria-live="polite"></p>
+        </div>
+        <div class="status-actions">
+          <button id="roll-panel-btn" type="button">Roll Round</button>
+        </div>
+        <div class="status-messages">
+          <p id="status-message">Choose your hero below</p>
+          <p id="next-step-message" class="next-step-message"></p>
+        </div>
       </section>
 
       <section class="cards-grid" id="heroes-grid" aria-live="polite"></section>
@@ -119,14 +123,19 @@
         <h2 class="landing-modal__title" id="landing-title">Dungeon Dice Duel</h2>
         <p class="landing-modal__subtitle" id="landing-greeting">Roll the dice. Battle for glory.</p>
 
-        <!-- Home: pick what to do -->
+        <!-- Home: pick a game mode -->
         <section class="landing-view" id="landing-view-home" data-view="home">
           <div class="landing-actions">
-            <button id="create-match-btn" type="button" class="landing-btn landing-btn--primary">
-              Create Match
+            <button id="single-player-btn" type="button" class="landing-btn landing-btn--primary landing-btn--stacked">
+              <span>Single Player</span>
+              <span class="landing-btn__sub">Battle the computer</span>
             </button>
-            <button id="join-match-btn" type="button" class="landing-btn">Join Match</button>
+            <button id="multiplayer-btn" type="button" class="landing-btn landing-btn--stacked">
+              <span>Multiplayer</span>
+              <span class="landing-btn__sub">Duel a friend online</span>
+            </button>
           </div>
+          <p class="create-match-status" id="home-status"></p>
 
           <div class="landing-divider"><span>Account</span></div>
 
@@ -140,16 +149,16 @@
           </div>
         </section>
 
-        <!-- Create: choose single player or multiplayer -->
-        <section class="landing-view is-hidden" id="landing-view-create" data-view="create">
+        <!-- Multiplayer: create a lobby or join one with an invite code -->
+        <section class="landing-view is-hidden" id="landing-view-multi" data-view="multi">
           <div class="landing-actions">
-            <button type="button" class="landing-btn landing-btn--primary landing-btn--stacked" id="mode-single-btn">
-              <span>Single player</span>
-              <span class="landing-btn__sub">Battle the computer</span>
+            <button type="button" class="landing-btn landing-btn--primary landing-btn--stacked" id="create-lobby-btn">
+              <span>Create Lobby</span>
+              <span class="landing-btn__sub">Get an invite code to share</span>
             </button>
-            <button type="button" class="landing-btn landing-btn--stacked" id="mode-multi-btn">
-              <span>Multiplayer</span>
-              <span class="landing-btn__sub">Invite a friend with a code</span>
+            <button type="button" class="landing-btn landing-btn--stacked" id="join-lobby-btn">
+              <span>Join Lobby</span>
+              <span class="landing-btn__sub">Enter a friend's invite code</span>
             </button>
           </div>
           <p class="create-match-status" id="create-match-status"></p>
@@ -162,7 +171,7 @@
           <div class="landing-invite-code" id="invite-code-display">------</div>
           <button type="button" class="landing-btn" id="copy-invite-btn">Copy code</button>
           <p class="create-match-status" id="invite-status">Waiting for an opponent to join&hellip;</p>
-          <button type="button" class="landing-back" data-go="home">&larr; Cancel</button>
+          <button type="button" class="landing-back" data-go="multi">&larr; Cancel</button>
         </section>
 
         <!-- Join: enter an invite code -->
@@ -183,7 +192,7 @@
             <button type="submit" class="landing-btn landing-btn--primary">Join match</button>
           </form>
           <p class="create-match-status" id="join-status"></p>
-          <button type="button" class="landing-back" data-go="home">&larr; Back</button>
+          <button type="button" class="landing-back" data-go="multi">&larr; Back</button>
         </section>
 
         <!-- Sign in -->

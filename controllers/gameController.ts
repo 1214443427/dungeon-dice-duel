@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
-import type { Engine, Hero, PlayRoundResult, StartBattleResult, MatchState, SelectHeroResult } from "../domain/diceGameEngine.js";
+import type { Engine, Hero, MatchState, SelectHeroResult } from "../domain/diceGameEngine.js";
 import type { SessionData } from "express-session";
 import { createNewRuns, updateRun } from "../db/runs.js";
 import type { MatchManager } from "../services/matchManager.js";
 import { playerToken } from "./matchController.js";
-
+import { wsManager } from "../services/wsManager.js";
 
 export function createGameController(matches: MatchManager) {
 
@@ -31,12 +31,11 @@ export function createGameController(matches: MatchManager) {
     }
 
     const startBattle = (
-        req: Request<{matchId: string}, unknown, {heroId: number, session: SessionData}>, 
-        res: Response<StartBattleResult | {message: string} >
+        req: Request<{matchId: string}, unknown, {heroId: number, session: SessionData}>,
+        res: Response<MatchState | {message: string} >
     ) => {
         const {matchId} = req.params
         const {heroId} = req.body
-        const session = req.session
 
         const engine = matches.getMatch(matchId)
 
@@ -46,25 +45,17 @@ export function createGameController(matches: MatchManager) {
             })
         }
 
-        if(heroId === null){
+        if(heroId == null){
             return res.status(400).json({message: "Hero ID is required"})
         }
         try{
-            const result = engine.startBattle(heroId)
+            const token = playerToken(req)
+            const result = engine.startBattle(heroId, token)
             if ("error" in result){
-                return res.status(500).json({message: result.error})
+                const status = result.code === "HERO_NOT_FOUND" ? 404 : 409
+                return res.status(status).json({message: result.error})
             }
-            if(!session.runId && !session.isGuest){
-                if(session.userId){
-                    const result = createNewRuns(session.userId)
-                    if(result.success){
-                        session.runId = result.runId
-                    }else{
-                        return res.status(500).json({message: result.message})
-                    }
-                }
-            }
-            res.status(201).json(result)
+            res.status(201).json(engine.getState(token))
         }catch(error){
             res.status(500).json({message: "Error starting battle."})
         }
@@ -72,7 +63,7 @@ export function createGameController(matches: MatchManager) {
 
     const playRound = (
         req: Request<{matchId: string}, unknown, {session: SessionData}>,
-        res: Response<PlayRoundResult | {message: string}>
+        res: Response<MatchState | {message: string}>
     ) => {
         const {matchId} = req.params
         const engine = matches.getMatch(matchId)
@@ -82,10 +73,12 @@ export function createGameController(matches: MatchManager) {
                 message: "Can not find match associated with the match id."
             })
         }
-        
-        const result = engine.playRound(playerToken(req))
+
+        const token = playerToken(req)
+        const result = engine.playRound(token)
         if(result.status === "error"){
-            return res.status(500).json({message: result.error.error})
+            const status = result.error.code === "NOT_JOINED" ? 403 : 409
+            return res.status(status).json({message: result.error.error})
         }
         const session = req.session
         if(session.runId && !session.isGuest && result.status === "ok"){
@@ -95,12 +88,15 @@ export function createGameController(matches: MatchManager) {
                 updateRun(session.runId, true)
             }
         }
-        res.json(result)
+        wsManager.broadcast(matchId, (wsToken)=>engine.getState(wsToken))
+        // Both "ok" and "waiting" respond with the unified state; `yourRolls`
+        // carries the caller's committed dice while the round is unresolved.
+        res.json(engine.getState(token))
     }
 
     const resetRound = (
         req: Request<{matchId: string}>,
-        res: Response<{message: string}>
+        res: Response<MatchState | {message: string}>
     ) => {
         const {matchId} = req.params
         const engine = matches.getMatch(matchId)
@@ -112,7 +108,8 @@ export function createGameController(matches: MatchManager) {
         }
         try{
             engine.resetBattle()
-            res.json({message: "Battle reset."})
+            wsManager.broadcast(matchId, (token)=>engine.getState(token))
+            res.json(engine.getState(playerToken(req)))
         }catch(error){
             res.status(500).json({message: "Error resetting battle."})
         }
@@ -136,6 +133,7 @@ export function createGameController(matches: MatchManager) {
         req: Request<{matchId: string}, unknown, {heroId: number}>,
         res: Response<MatchState | {message: string}>
     ) => {
+        const { matchId } = req.params
         const engine:Engine = req.engine
         const { heroId } = req.body
         try{
@@ -144,6 +142,7 @@ export function createGameController(matches: MatchManager) {
                 const status = result.code === "HERO_NOT_FOUND" ? 404 : 400
                 return res.status(status).json({ message: result.error })
             }else{
+                wsManager.broadcast(matchId, (token)=>engine.getState(token))
                 return res.json(result.state)
             }
         }catch(error){
@@ -153,6 +152,16 @@ export function createGameController(matches: MatchManager) {
 
     }
 
+
+    const getMatchStateInternally = (req: Request) => {
+        const engine:Engine = req.engine
+        try{
+            const result: MatchState = engine.getState(playerToken(req))
+            return result
+        }catch (error) {
+            throw Error("Can not find match state.")
+        }
+    }
     /**
      * STUB — multiplayer state polling.
      *
@@ -170,10 +179,8 @@ export function createGameController(matches: MatchManager) {
         req: Request,
         res: Response<MatchState | {message: string}>
     ) => {
-        const engine:Engine = req.engine
-
         try{
-            const result: MatchState = engine.getState(playerToken(req))
+            const result: MatchState = getMatchStateInternally(req)
             return res.json(result)
         }catch (error) {
             console.error(error)
