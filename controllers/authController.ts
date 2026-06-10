@@ -75,3 +75,4 @@ export function logoutUser(req: Request, res: Response) {
         return res.json({message: "Logged out"})
     })
 }
+

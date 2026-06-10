@@ -11,7 +11,8 @@ declare module 'express-session' {
   interface SessionData {
     userId: number;
     isGuest: boolean;
-    runId: number
+    runId: number;
+    runMatchId: string;
   }
 }
 

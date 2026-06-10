@@ -24,10 +24,15 @@ export function getLoggedUser(req: Request, res: Response){
             return res.status(500).json({ "error": "Internal server error" })
         }
     }else{
-        session.userId = Number(customAlphabet('0123456789', 10)());
-        session.isGuest = true;
+        mintGuestToken(req)
         return res.json({ "isLoggedIn": false, "token": playerToken(req)})
     }
+}
+
+export function mintGuestToken(req: Request){
+    const session = req.session
+    session.userId = Number(customAlphabet('0123456789', 10)());
+    session.isGuest = true;
 }
 
 export function getUserStats(req: Request, res: Response){

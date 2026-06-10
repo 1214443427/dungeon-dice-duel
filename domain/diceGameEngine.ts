@@ -8,15 +8,16 @@ export type Engine = {
     getHeroById: (heroId: number | string) => Hero | null;
     chooseComputerHero: (playerHeroId: number | string) => Hero | null;
     /** Single-player: human (p1) picks a hero, computer (p2) is auto-chosen. */
-    startBattle: (playerHeroId: number | string, token?: string) => StartBattleResult;
+    startBattle: (playerHeroId: number | string, token?: string, runId? :number) => StartBattleResult;
     playRound: (token: string) => PlayRoundResult;
     resetBattle: () => void;
     /** Multiplayer: claim an open human seat for the given token. */
-    joinSeat: (token: string) => JoinSeatResult;
+    joinSeat: (token: string, runId?:number) => JoinSeatResult;
     /** Multiplayer: the seat owned by `token` selects a hero. */
     selectHero: (token: string, heroId: number | string) => SelectHeroResult;
     /** Neutral, perspective-aware snapshot for polling. Pass the caller's token to populate `youAre`. */
     getState: (token?: string | null) => MatchState;
+    getRunIds: () => {p1RunId: number|undefined, p2RunId: number|undefined}
 }
 
 export interface Hero {
@@ -44,6 +45,7 @@ export type EngineErrorCode =
   | 'NOT_MULTIPLAYER'
   | 'MATCH_FULL'
   | 'NOT_JOINED'
+  | 'NOT_SINGLE_PLAYER'
   ;
 
 /** Error shape returned by every engine operation. `code` drives logic; `error` is for display. */
@@ -74,7 +76,8 @@ export type PlayRoundResult =
       damageToPlayer: number;
       playerHp: number;
       computerHp: number;
-      outcome: BattleOutcome;
+      outcome: MatchOutcome;
+      youAre: Seat | null;
       message: string;
     }
   | {
@@ -112,6 +115,7 @@ export interface PublicSeat {
   hero: Hero | null;
   hp: number;
   maxHp: number;
+  runId?: number;
 }
 
 export interface MatchState {
@@ -133,7 +137,8 @@ interface SeatState {
   hero: Hero | null;
   hp: number;
   rolled: boolean,
-  rolls: DiceRolls
+  rolls: DiceRolls,
+  runId?: number;
 }
 
 export interface DiceRolls {
@@ -147,7 +152,7 @@ function rollPower(power: number): number {
   return Math.floor(Math.random() * power) + 1;
 }
 
-export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') {
+export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):Engine {
   const seats: Record<Seat, SeatState> = {
     p1: { token: null, isComputer: false, hero: null, hp: 0, rolled: false, rolls: {attackRoll:0, defenseRoll:0}},
     // In single-player the second seat is always the computer.
@@ -241,7 +246,11 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
 
   // ===== Single-player API (p1 = human, p2 = computer) =====
 
-  const startBattle = (playerHeroId: number | string, token?: string): StartBattleResult => {
+  const startBattle = (playerHeroId: number | string, token?: string, runId? :number): StartBattleResult => {
+    if(getMode()!=='single'){
+      return { code: 'NOT_SINGLE_PLAYER', error: 'Mode mismatch.' };
+    }
+    
     const playerHero = getHeroById(playerHeroId);
     if (!playerHero) {
       return { code: 'HERO_NOT_FOUND', error: 'Hero not found.' };
@@ -255,6 +264,9 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
     // Claim p1 for the caller so getState(token) can report youAre in single player.
     seats.p1 = { token: token ?? seats.p1.token, isComputer: false, hero: playerHero, hp: playerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
     seats.p2 = { token: COMPUTER_TOKEN, isComputer: true, hero: computerHero, hp: computerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
+    if(runId){
+      seats.p1.runId = runId
+    }
     lastRound = null;
     phase = 'in_progress';
 
@@ -310,22 +322,22 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
 
     const rolls = resolveRound();
 
-    const outcome: BattleOutcome =
+    const outcome: MatchOutcome =
       seats.p2.hp === 0 && seats.p1.hp === 0
         ? 'draw'
         : seats.p2.hp === 0
-        ? 'player_win'
+        ? 'p1_win'
         : seats.p1.hp === 0
-        ? 'player_loss'
+        ? 'p2_win'
         : 'ongoing';
 
     const damageLine =
       `${rolls.damageToP2} damage dealt to your opponent, ${rolls.damageToP1} damage dealt to you`;
 
     const message =
-      outcome === 'player_win'
+      outcome === 'p1_win'
         ? `You won the round! ${damageLine}`
-        : outcome === 'player_loss'
+        : outcome === 'p2_win'
         ? `You lost the round! ${damageLine}`
         : outcome === 'draw'
         ? `The round ended in a draw! ${damageLine}`
@@ -343,6 +355,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
       damageToPlayer: rolls.damageToP1,
       playerHp: seats.p1.hp,
       computerHp: seats.p2.hp,
+      youAre: seatForToken(token),
       outcome,
       message,
     };
@@ -367,7 +380,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
 
   // ===== Multiplayer API (p1 and p2 are both humans) =====
 
-  const joinSeat = (token: string): JoinSeatResult => {
+  const joinSeat = (token: string, runId?: number): JoinSeatResult => {
     if (mode !== 'multi') {
       return { code: 'NOT_MULTIPLAYER', error: 'This match is not a multiplayer match.' };
     }
@@ -383,6 +396,9 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
     }
 
     seats[openSeat].token = token;
+    if (runId){
+      seats[openSeat].runId = runId;
+    }
     return { seat: openSeat, state: getState(token) };
   };
 
@@ -419,7 +435,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
 
   const toPublicSeat = (seat: Seat): PublicSeat => {
     const s = seats[seat];
-    return {
+    const seatState:PublicSeat = {
       seat,
       occupied: Boolean(s.token),
       isComputer: s.isComputer,
@@ -429,6 +445,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
       hp: s.hp,
       maxHp: s.hero?.maxHp ?? 0,
     };
+    return seatState
   };
 
   function getState(token?: string | null): MatchState {
@@ -466,6 +483,13 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
     };
   }
 
+  function getRunIds(){
+    return{
+      p1RunId: seats.p1.runId,
+      p2RunId: seats.p2.runId
+    }
+  }
+
   return {
     getMode,
     getHeroes,
@@ -477,5 +501,6 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single') 
     joinSeat,
     selectHero,
     getState,
+    getRunIds
   };
 }

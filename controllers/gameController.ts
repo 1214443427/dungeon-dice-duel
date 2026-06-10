@@ -36,7 +36,7 @@ export function createGameController(matches: MatchManager) {
     ) => {
         const {matchId} = req.params
         const {heroId} = req.body
-
+        const session = req.session
         const engine = matches.getMatch(matchId)
 
         if(!engine){
@@ -50,7 +50,17 @@ export function createGameController(matches: MatchManager) {
         }
         try{
             const token = playerToken(req)
-            const result = engine.startBattle(heroId, token)
+            let runId:number|undefined = session.runId;
+            if((!session.runId||matchId!=session.runMatchId) && !session.isGuest && session.userId){
+                const result = createNewRuns(session.userId)
+                if(result.success){
+                    runId = result.runId
+                    session.runId = result.runId
+                }else{
+                    return res.status(500).json({message: result.message})
+                }
+            }
+            const result = engine.startBattle(heroId, token, runId)
             if ("error" in result){
                 const status = result.code === "HERO_NOT_FOUND" ? 404 : 409
                 return res.status(status).json({message: result.error})
@@ -80,13 +90,16 @@ export function createGameController(matches: MatchManager) {
             const status = result.error.code === "NOT_JOINED" ? 403 : 409
             return res.status(status).json({message: result.error.error})
         }
-        const session = req.session
-        if(session.runId && !session.isGuest && result.status === "ok"){
-            if(result.outcome === "player_loss" || result.outcome === "draw"){
-                updateRun(session.runId, false)
-            }else if(result.outcome === "player_win"){
-                updateRun(session.runId, true)
+        if(result.status === "ok" && result.outcome !== 'ongoing' && result.outcome !== 'draw'){
+            const {p1RunId, p2RunId} = engine.getRunIds()
+            console.log(p1RunId, p2RunId, result.outcome, result.youAre)
+            if(p1RunId){
+                updateRun(p1RunId, result.outcome === 'p1_win')
+            }if(p2RunId){
+                updateRun(p2RunId, result.outcome === 'p2_win')
             }
+            // }else if(result.outcome === "player_win"){
+            //     updateRun(session.runId, true)
         }
         wsManager.broadcast(matchId, (wsToken)=>engine.getState(wsToken))
         // Both "ok" and "waiting" respond with the unified state; `yourRolls`

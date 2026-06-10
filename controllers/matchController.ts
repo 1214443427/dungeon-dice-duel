@@ -4,6 +4,7 @@ import type { Engine, GameMode, JoinSeatResult, MatchState } from "../domain/dic
 import type { SessionData } from "express-session";
 import { wsManager } from "../services/wsManager.js";
 import { createNewRuns } from "../db/runs.js";
+import { mintGuestToken } from "./meController.js";
 
 /**
  * Identify the human occupying a seat across polling requests.
@@ -22,19 +23,8 @@ export function createMatch(req: Request, res: Response) {
         // Accept ?mode=multi (query) or { mode } (body); default to single-player.
         const raw = (req.query.mode ?? req.body?.mode) as string | undefined;
         const mode: GameMode = raw === 'multi' ? 'multi' : 'single';
-        const session = req.session
-
         const { matchId, inviteCode } = matchManager.createMatch(mode);
-        if(!session.runId && !session.isGuest){
-            if(session.userId){
-                const result = createNewRuns(session.userId)
-                if(result.success){
-                    session.runId = result.runId
-                }else{
-                    return res.status(500).json({message: result.message})
-                }
-            }
-        }
+
         res.status(201).json({
             message: "Match created successfully",
             matchId,
@@ -67,7 +57,7 @@ export function createMatch(req: Request, res: Response) {
  */
 export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session: SessionData}>, res: Response) {
     const { inviteCode } = req.params;
-    const { userId } = req.session
+    const session = req.session
 
     try{
         const matchId = matchManager.resolveInvite(inviteCode)
@@ -75,15 +65,25 @@ export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session
         if(!game || !matchId){
             return res.status(404).json({error: "game not found"})
         }else{
-            if(!userId){
-                return res.status(500).json({error: "Unexpected server error. Please clear browser cache."})
+            if(!session.userId){
+                mintGuestToken(req)
             }
-            const result:JoinSeatResult = game.joinSeat(playerToken(req))
+            let runId:number|undefined = session.runId;
+            if((!session.runId || session.runMatchId!=matchId) && !session.isGuest){
+                const result = createNewRuns(session.userId!)
+                if(result.success){
+                    runId = result.runId
+                    session.runId = result.runId
+                    session.runMatchId = matchId
+                }else{
+                    return res.status(500).json({message: result.message})
+                }
+            }
+            const result:JoinSeatResult = game.joinSeat(playerToken(req), runId)
             if('error' in result){
                 const status = result.code === "MATCH_FULL" ? 409 : 400
                 return res.status(status).json({message : result.error})
             }else{
-                // Per-token state so each client keeps its own `youAre` perspective.
                 wsManager.broadcast(matchId, (token)=>game.getState(token))
                 return res.json({matchId: matchId, inviteCode: inviteCode, seat: result.seat})
             }
@@ -94,21 +94,3 @@ export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session
 }
 
 
-export function loadMatch(
-    req: Request<{matchId: string}>,
-    res: Response<MatchState | {message: string}>,
-    next: NextFunction
-    ){
-    const { matchId } = req.params
-    const engine = matchManager.getMatch(matchId)
-    if(!engine){
-        return res.status(404).json({
-            message: "Can not find match associated with the match id."
-        })
-    }
-
-    req.engine = engine 
-
-    next()
-
-}

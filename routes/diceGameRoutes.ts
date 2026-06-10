@@ -3,7 +3,7 @@ import { heroes } from '../data/heroes.js'
 import express from 'express';
 import { createGameController } from '../controllers/gameController.js';
 import { matchManager } from '../services/matchManager.js';
-import { loadMatch } from '../controllers/matchController.js';
+import { loadMatch } from '../middleware/loadMatch.js';
 
 const {getAllHeroes, startBattle, playRound, resetRound, selectHero, getMatchState} = createGameController(matchManager)
 
