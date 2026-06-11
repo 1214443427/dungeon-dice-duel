@@ -69,7 +69,7 @@ export async function playRound(matchId) {
   return readJson(response, 'Failed to play round.');
 }
 
-export async function resetBattle(matchId) {
-  const response = await postJson(`/api/matches/${matchId}/battle/reset`);
+export async function resetBattle(matchId, answer = true) {
+  const response = await postJson(`/api/matches/${matchId}/battle/reset`, { answer });
   return readJson(response, 'Failed to reset battle.');
 }

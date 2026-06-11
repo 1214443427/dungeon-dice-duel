@@ -239,6 +239,19 @@
       </div>
     </div>
 
+    <div class="confirm-overlay" id="reset-confirm" aria-hidden="true">
+      <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="reset-confirm-title">
+        <p class="confirm-dialog__title" id="reset-confirm-title">Restart Match?</p>
+        <p class="confirm-dialog__text">
+          Your opponent wants to restart the match. Heroes and HP will be reset for both sides.
+        </p>
+        <div class="confirm-dialog__actions">
+          <button type="button" id="reset-accept-btn">Accept</button>
+          <button type="button" class="confirm-dialog__btn--decline" id="reset-decline-btn">Decline</button>
+        </div>
+      </div>
+    </div>
+
     <script src="/index.js" type="module"></script>
   </body>
 </html>

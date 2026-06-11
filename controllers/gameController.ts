@@ -92,7 +92,6 @@ export function createGameController(matches: MatchManager) {
         }
         if(result.status === "ok" && result.outcome !== 'ongoing' && result.outcome !== 'draw'){
             const {p1RunId, p2RunId} = engine.getRunIds()
-            console.log(p1RunId, p2RunId, result.outcome, result.youAre)
             if(p1RunId){
                 updateRun(p1RunId, result.outcome === 'p1_win')
             }if(p2RunId){
@@ -108,19 +107,24 @@ export function createGameController(matches: MatchManager) {
     }
 
     const resetRound = (
-        req: Request<{matchId: string}>,
+        req: Request<{matchId: string}, unknown, {answer: boolean}>,
         res: Response<MatchState | {message: string}>
     ) => {
         const {matchId} = req.params
         const engine = matches.getMatch(matchId)
+        const {answer} = req.body
 
         if(!engine){
             return res.status(404).json({
                 message: "Can not find match associated with the match id."
             })
-        }
+        }        
         try{
-            engine.resetBattle()
+            if(engine.getMode()==='single'){
+                engine.resetBattle()
+            }else{
+                engine.requestReset(playerToken(req), answer)
+            }
             wsManager.broadcast(matchId, (token)=>engine.getState(token))
             res.json(engine.getState(playerToken(req)))
         }catch(error){

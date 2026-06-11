@@ -18,6 +18,7 @@ export type Engine = {
     /** Neutral, perspective-aware snapshot for polling. Pass the caller's token to populate `youAre`. */
     getState: (token?: string | null) => MatchState;
     getRunIds: () => {p1RunId: number|undefined, p2RunId: number|undefined}
+    requestReset: (token: string, answer?:boolean) => ResetResult
 }
 
 export interface Hero {
@@ -95,6 +96,11 @@ export type JoinSeatResult = { seat: Seat; state: MatchState } | EngineError;
 
 export type SelectHeroResult = { seat: Seat; state: MatchState } | EngineError;
 
+export type ResetResult = { 
+  status: "requested" | "success" | "failed" | "canceled"; 
+  state: MatchState 
+} | EngineError
+
 /** Neutral, four-dice result of a single round (p1 vs p2). */
 export interface RoundRolls {
   p1AttackRoll: number;
@@ -129,7 +135,10 @@ export interface MatchState {
   /** The caller's own committed dice for the current, not-yet-resolved round. */
   yourRolls: DiceRolls | null;
   message: string;
+  resetRequest: ResetRequest;
 }
+
+interface ResetRequest { requested: boolean, requester: Seat | null }
 
 interface SeatState {
   token: string | null; // occupant identifier; 'computer' for the AI seat
@@ -160,6 +169,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
   };
   let phase: MatchPhase = 'lobby';
   let lastRound: RoundRolls | null = null;
+  let resetRequest: ResetRequest = { requested: false, requester: null };
 
   const getMode = (): GameMode => mode;
 
@@ -480,6 +490,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
       youAre,
       yourRolls,
       message,
+      resetRequest
     };
   }
 
@@ -489,6 +500,36 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
       p2RunId: seats.p2.runId
     }
   }
+
+  function requestReset( token: string, answer?:boolean ): ResetResult{
+    const youAre = seatForToken(token)
+    if(youAre===null){
+      return {code:"NOT_JOINED", error: "You are not part of the game."}
+    }
+    if (!resetRequest.requested){ //if fresh request, register the request and returns new state.
+        resetRequest.requested = true
+        resetRequest.requester = youAre
+        return {status:'requested', state: getState(token)}
+    }
+    if ( resetRequest.requester && youAre !== resetRequest.requester ){ 
+      //if an request already exists and is not from the current player, handle according to answer.
+        if(answer){
+          resetBattle()
+          resetRequest.requested = false;
+          resetRequest.requester = null;
+          return {status: 'success', state: getState(token)}
+        }else{
+          resetRequest.requested = false;
+          resetRequest.requester = null;
+          return {status: 'failed', state: getState(token)}
+        }
+      }else{ //repeated request from the same user
+        resetRequest.requested = false;
+        resetRequest.requester = null;
+        return {status:'canceled', state: getState(token)}
+    }
+  }
+  
 
   return {
     getMode,
@@ -501,6 +542,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     joinSeat,
     selectHero,
     getState,
-    getRunIds
+    getRunIds,
+    requestReset
   };
 }

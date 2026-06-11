@@ -28,6 +28,7 @@ class WsManager {
                     break;
                 }
             }
+            if (clients.size === 0) this.matchClients.delete(matchId)
         }
     }
 
@@ -39,6 +40,17 @@ class WsManager {
             if(client.ws.readyState === WebSocket.OPEN){
                 client.ws.send(JSON.stringify(getStateForToken(client.token)))
             }
+        }
+    }
+
+    closeMatch(matchId: string):void{
+        const clients = this.matchClients.get(matchId)
+        if(clients){
+            for (const client of clients){
+                client.ws.close(1000, 'match ended')
+                clients.delete(client)
+            }
+            this.matchClients.delete(matchId)
         }
     }
 

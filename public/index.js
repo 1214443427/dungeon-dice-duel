@@ -21,6 +21,8 @@ import {
 const primaryActionBtn = document.querySelector('#roll-panel-btn');
 const resetBtn = document.querySelector('#reset-btn');
 const heroesGrid = document.querySelector('#heroes-grid');
+const resetAcceptBtn = document.querySelector('#reset-accept-btn');
+const resetDeclineBtn = document.querySelector('#reset-decline-btn');
 
 const ROLL_SWEEP_MS = 460; // matches the button sweep animation in CSS
 
@@ -33,6 +35,8 @@ function delay(ms) {
 
 // ===== State subscription =====
 
+let lastPhase = null;
+
 onStateChange((state) => {
   if (game.mode === 'multi' && !onBoard) {
     // Host waits in the invite view until both seats are filled.
@@ -44,6 +48,12 @@ onStateChange((state) => {
     closeOverlay();
     hideCombatLog();
   }
+  // Back to the lobby (reset accepted, or a fresh match) — drop the old pick and log.
+  if (state.phase === 'lobby' && lastPhase !== null && lastPhase !== 'lobby') {
+    game.selectedHeroId = null;
+    hideCombatLog();
+  }
+  lastPhase = state.phase;
   if (game.heroes.length === 0 && game.matchId) {
     api.getHeroes(game.matchId)
       .then((heroes) => { game.heroes = heroes; render(); })
@@ -118,12 +128,24 @@ async function rollRound() {
   }
 }
 
+// Single player: resets immediately. Multiplayer: registers a restart request —
+// the opponent answers through the confirmation dialog, and the resulting state
+// (pending request, reset lobby, or declined) arrives via response + broadcast.
 async function resetMatch() {
   if (!game.matchId) return;
   try {
-    const state = await api.resetBattle(game.matchId);
-    game.selectedHeroId = null;
-    hideCombatLog();
+    const state = await api.resetBattle(game.matchId, true);
+    applyState(state);
+  } catch (error) {
+    showStatus(error.message);
+  }
+}
+
+// Responder's answer to the opponent's restart request (dialog buttons).
+async function answerResetRequest(accept) {
+  if (!game.matchId) return;
+  try {
+    const state = await api.resetBattle(game.matchId, accept);
     applyState(state);
   } catch (error) {
     showStatus(error.message);
@@ -159,6 +181,8 @@ primaryActionBtn.addEventListener('click', async () => {
 });
 
 resetBtn.addEventListener('click', resetMatch);
+resetAcceptBtn?.addEventListener('click', () => answerResetRequest(true));
+resetDeclineBtn?.addEventListener('click', () => answerResetRequest(false));
 document.getElementById('logout-btn')?.addEventListener('click', logout);
 
 // ===== Boot =====

@@ -6,6 +6,8 @@ import { game } from './store.js';
 import { narrateRound } from './combatLog.js';
 
 const primaryActionBtn = document.querySelector('#roll-panel-btn');
+const resetBtn = document.querySelector('#reset-btn');
+const resetOverlay = document.querySelector('#reset-confirm');
 const heroesGrid = document.querySelector('#heroes-grid');
 const statusMessage = document.querySelector('#status-message');
 const nextStepMessage = document.querySelector('#next-step-message');
@@ -189,6 +191,12 @@ function roundMessage(state, me) {
 
 // Status line covering both modes and the multiplayer commit-then-resolve flow.
 function statusText(state, me, mine, theirs, single) {
+  // A pending restart request overrides everything else.
+  if (!single && state.resetRequest?.requested) {
+    return state.resetRequest.requester === me
+      ? 'Restart requested — waiting for your opponent to respond…'
+      : 'Your opponent wants to restart the match.';
+  }
   if (state.phase === 'lobby') {
     if (single) {
       return game.selectedHeroId
@@ -257,6 +265,7 @@ export function render() {
   const mine = state.seats[me];
   const theirs = state.seats[opp];
   const lobby = state.phase === 'lobby';
+  const resetRequest = state.resetRequest || {requested: false}
 
   const sig = JSON.stringify({
     phase: state.phase,
@@ -269,6 +278,7 @@ export function render() {
     theirs: [theirs.hp, theirs.rolled, theirs.hero?.id ?? null, theirs.occupied],
     lastRound: state.lastRound,
     heroCount: game.heroes.length,
+    resetRequest: resetRequest
   });
   const prev = game.prevRender;
   if (prev && prev.sig === sig) return;
@@ -369,6 +379,14 @@ export function render() {
     }
     if (theirs.rolled && !prev?.theirsRolled) animateRoll(computerSlot);
   }
+
+  // -- Restart request: project it onto the UI; index.js owns the responses --
+  const theyRequestedReset = !single && resetRequest.requested && resetRequest.requester !== me;
+  resetOverlay?.classList.toggle('is-open', theyRequestedReset);
+  resetOverlay?.setAttribute('aria-hidden', String(!theyRequestedReset));
+  // While a request is pending, the header button is parked: the requester
+  // shouldn't re-request and the responder should answer via the dialog.
+  if (resetBtn) resetBtn.disabled = !single && resetRequest.requested;
 
   if (state.phase === 'finished' && prev?.phase !== 'finished') {
     const won = (state.outcome === 'p1_win' && me === 'p1') || (state.outcome === 'p2_win' && me === 'p2');

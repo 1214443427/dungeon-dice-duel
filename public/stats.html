@@ -3,31 +3,49 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Register | Dungeon Dice Duel</title>
+    <title>Stats | Dungeon Dice Duel</title>
     <link rel="stylesheet" href="/index.css" />
   </head>
   <body>
     <header class="site-header">
       <div class="site-header__brand">
-        <h1>Dungeon Dice Duel</h1>
-        <p class="header-goal">
-          See your dungeon runs
-        </p>
+        <div class="site-header__title-row">
+          <h1>Dungeon Dice Duel</h1>
+        </div>
+        <p class="header-goal">Your battle record, carved in stone.</p>
+      </div>
+      <div class="header-actions">
+        <a class="header-link-btn" href="/">&larr; Back to game</a>
       </div>
     </header>
 
-    <main class="auth-main">
-      <section class="auth-card" aria-labelledby="signup-title">
+    <main class="layout stats-main">
+      <p class="stats-kicker">&#9884; Battle Record &#9884;</p>
 
-        <a class="header-dropdown-btn" href="/"><- back to game</a>
+      <section class="stats-summary" id="stats-summary" aria-label="Overall stats"></section>
 
-        <h2 id="signup-title">Your recent runs</h2>
-        
-        <div id="runs-dashboard">
-
+      <section class="stats-charts">
+        <div class="stats-card">
+          <h3 class="stats-card__title">Win Rate</h3>
+          <div class="donut-wrap" id="winrate-donut"></div>
+          <p class="stats-card__hint">
+            <span class="legend-dot legend-dot--win" aria-hidden="true"></span> Victories
+            <span class="legend-dot legend-dot--loss" aria-hidden="true"></span> Defeats
+          </p>
+        </div>
+        <div class="stats-card">
+          <h3 class="stats-card__title">Match History</h3>
+          <div class="history-chart" id="history-chart"></div>
+          <p class="stats-card__hint" id="history-hint"></p>
         </div>
       </section>
+
+      <section class="stats-card">
+        <h3 class="stats-card__title">Run Log</h3>
+        <div id="runs-dashboard"></div>
+      </section>
     </main>
+
     <script src="/stats.js" defer></script>
   </body>
 </html>

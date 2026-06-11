@@ -1,6 +1,7 @@
 import { getAllHeroes } from "../db/heroes.js"
 import { createDiceGameEngine, type Engine, type GameMode } from "../domain/diceGameEngine.js"
 import { nanoid } from 'nanoid'
+import { wsManager } from "./wsManager.js"
 
 function generateInviteCode(length = 6) {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -30,23 +31,52 @@ export type CreatedMatch = {
     mode: GameMode
 }
 
+interface MatchRecord {
+    engine: Engine,
+    inviteCode: string,
+    lastActive: number,
+}
+
+
 export class MatchManager {
-    private matches = new Map<string, Engine>()
+    private matches = new Map<string, MatchRecord>()
     private inviteToMatch = new Map<string, string>()
+
+    private readonly TTL_MS = 30 * 60 * 1000
+    private readonly SWEEP_MS = 5 * 60 * 1000
+
+    constructor(){
+        const timer = setInterval(()=>this.sweep(), this.SWEEP_MS)
+        timer.unref?.()
+    }
 
     createMatch(mode: GameMode = 'single'): CreatedMatch {
         const matchId = nanoid();
         const inviteCode = createUniqueInviteCode(this.inviteToMatch)
-        this.matches.set(matchId, createDiceGameEngine(getAllHeroes(), mode))
+        const matchObj = {
+            engine: createDiceGameEngine(getAllHeroes(), mode),
+            inviteCode: inviteCode,
+            lastActive: Date.now(),
+        }
+        this.matches.set(matchId, matchObj)
         this.inviteToMatch.set(inviteCode, matchId)
         return { matchId, inviteCode, mode }
     }
 
     getMatch(matchId: string) {
-        return this.matches.get(matchId)
+        const match = this.matches.get(matchId)
+        if(match){
+            match.lastActive = Date.now()
+        }
+        return match?.engine
     }
 
     deleteMatch(matchId: string) {
+        const match = this.matches.get(matchId)
+        if(match){
+            this.inviteToMatch.delete(match.inviteCode);
+            wsManager.closeMatch(matchId)
+        }
         this.matches.delete(matchId)
     }
 
@@ -59,6 +89,16 @@ export class MatchManager {
         const matchId = this.inviteToMatch.get(inviteCode)
         return this.matches.get(matchId || "")
     }
+
+    private sweep(){
+        const now = Date.now()
+        for (const [matchId, matchRecord] of this.matches){
+            if(now - matchRecord.lastActive > this.TTL_MS){
+                this.deleteMatch(matchId)
+            }
+        }
+    }
+
 }
 
 export const matchManager = new MatchManager()
