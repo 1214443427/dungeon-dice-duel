@@ -161,9 +161,12 @@ export function createGameController(matches: MatchManager) {
         res: Response<MatchState | {message: string}>
     ) => {
         const { matchId } = req.params
-        const engine:Engine = req.engine
+        const engine = req.engine
         const { heroId } = req.body
         try{
+            if(!engine){
+                return res.status(404).json({ message: "Game not found"})
+            }
             const result: SelectHeroResult = engine.selectHero(playerToken(req), heroId)
             if("error" in result){
                 const status = result.code === "HERO_NOT_FOUND" ? 404 : 400
@@ -179,15 +182,27 @@ export function createGameController(matches: MatchManager) {
 
     }
 
-
-    const getMatchStateInternally = (req: Request) => {
-        const engine:Engine = req.engine
+    const forfeitMatch = (
+        req: Request<{matchId: string}>,
+        res: Response<MatchState | {message: string}>
+    ) => {
+        const { matchId } = req.params
+        const engine = req.engine
         try{
-            const result: MatchState = engine.getState(playerToken(req))
-            return result
-        }catch (error) {
-            throw Error("Can not find match state.")
+            if(!engine){
+                return res.status(404).json({ message: "Game not found"})
+            }
+            const result = engine.forfeitMatch(playerToken(req)) 
+            if(typeof(result)!=='string'){
+                return res.status(409).json({ message: result.error })
+            }else{
+                wsManager.broadcast(matchId, (token)=>engine.getState(token, true))
+                return res.json(engine.getState(playerToken(req), true))
+            }
+        }catch(error){
+            res.status(500).json({message: "Error selecting Hero"})
         }
+        
     }
     /**
      * STUB — multiplayer state polling.
@@ -206,8 +221,12 @@ export function createGameController(matches: MatchManager) {
         req: Request,
         res: Response<MatchState | {message: string}>
     ) => {
+        const engine = req.engine
         try{
-            const result: MatchState = getMatchStateInternally(req)
+            if(!engine){
+                return res.status(404).json({ message: "Game not found"})
+            }
+            const result: MatchState = engine.getState(playerToken(req))
             return res.json(result)
         }catch (error) {
             console.error(error)
@@ -221,7 +240,8 @@ export function createGameController(matches: MatchManager) {
         playRound,
         resetRound,
         selectHero,
-        getMatchState
+        getMatchState,
+        forfeitMatch
     }
 
 

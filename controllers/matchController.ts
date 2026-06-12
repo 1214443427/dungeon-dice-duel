@@ -89,7 +89,7 @@ export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session
             }
         }
     } catch (error) {
-        return res.status(500).json({message: error})
+        return res.status(500).json({message: "Internal server error."})
     }
 }
 

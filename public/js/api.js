@@ -69,6 +69,12 @@ export async function playRound(matchId) {
   return readJson(response, 'Failed to play round.');
 }
 
+/** Concede the duel; the opponent wins. Returns MatchState. */
+export async function forfeitMatch(matchId) {
+  const response = await postJson(`/api/matches/${matchId}/battle/forfeit`);
+  return readJson(response, 'Failed to forfeit match.');
+}
+
 export async function resetBattle(matchId, answer = true) {
   const response = await postJson(`/api/matches/${matchId}/battle/reset`, { answer });
   const data = await readJson(response, 'Failed to reset battle.');

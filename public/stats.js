@@ -6,6 +6,7 @@ const donutEl = document.getElementById('winrate-donut');
 const historyEl = document.getElementById('history-chart');
 const historyHint = document.getElementById('history-hint');
 const dashboard = document.getElementById('runs-dashboard');
+const signinPrompt = document.getElementById('stats-signin');
 
 async function readJson(response, fallbackMessage) {
   const bodyText = await response.text();
@@ -159,13 +160,21 @@ function renderMessage(message) {
   historyHint.textContent = '';
 }
 
+// Guests get a sign-in prompt instead of a zeroed-out dashboard.
+function renderSignedOut() {
+  document.querySelectorAll('[data-requires-auth]').forEach((el) => {
+    el.hidden = true;
+  });
+  if (signinPrompt) signinPrompt.hidden = false;
+}
+
 // ===== Load =====
 
 async function getStats() {
   try {
     const res = await fetch('/api/auth/me/stats');
     if (res.status === 401) {
-      renderMessage('Sign in to see your battle record.');
+      renderSignedOut();
       return;
     }
     const data = await readJson(res, 'Failed to load stats.');

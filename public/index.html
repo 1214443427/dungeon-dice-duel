@@ -18,6 +18,7 @@
         <p id="header-choose-message" class="header-status-message">Start a match</p>
       </div>
       <div class="header-actions">
+        <button id="home-btn" type="button">Home</button>
         <button id="reset-btn" type="button">Restart Match</button>
         <div class="rules-wrap">
           <details class="rules-dropdown">
@@ -90,9 +91,13 @@
         </section>
         <div class="combat-log" id="combat-log" aria-hidden="true">
           <p class="combat-log__title">&#128220; Round Result</p>
-          <p class="combat-log__text" id="combat-log-text" aria-live="polite"></p>
+          <p class="combat-log__text" id="combat-log-text"></p>
           <p class="combat-log__verdict" id="combat-log-verdict" hidden></p>
         </div>
+        <!-- Live region for the combat log. Kept outside the aria-hidden,
+             display-toggled panel so announcements always go through; gets each
+             full line once instead of the 24 ms typewriter mutations. -->
+        <div class="visually-hidden" id="combat-log-announcer" aria-live="polite"></div>
         <div class="status-actions">
           <button id="roll-panel-btn" type="button">Roll Round</button>
         </div>
@@ -242,6 +247,19 @@
       </div>
     </div>
 
+    <div class="confirm-overlay" id="forfeit-confirm" aria-hidden="true">
+      <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="forfeit-confirm-title">
+        <p class="confirm-dialog__title" id="forfeit-confirm-title">Forfeit Match?</p>
+        <p class="confirm-dialog__text">
+          You will concede the duel and your opponent wins. This cannot be undone.
+        </p>
+        <div class="confirm-dialog__actions">
+          <button type="button" id="forfeit-cancel-btn">Keep Fighting</button>
+          <button type="button" class="confirm-dialog__btn--decline" id="forfeit-confirm-btn">Forfeit</button>
+        </div>
+      </div>
+    </div>
+
     <div class="confirm-overlay" id="reset-confirm" aria-hidden="true">
       <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="reset-confirm-title">
         <p class="confirm-dialog__title" id="reset-confirm-title">Restart Match?</p>
@@ -251,6 +269,18 @@
         <div class="confirm-dialog__actions">
           <button type="button" id="reset-accept-btn">Accept</button>
           <button type="button" class="confirm-dialog__btn--decline" id="reset-decline-btn">Decline</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="confirm-overlay" id="match-closed" aria-hidden="true">
+      <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="match-closed-title">
+        <p class="confirm-dialog__title" id="match-closed-title">Match Closed</p>
+        <p class="confirm-dialog__text" id="match-closed-text">
+          This match is no longer available.
+        </p>
+        <div class="confirm-dialog__actions">
+          <button type="button" id="match-closed-home-btn">Return Home</button>
         </div>
       </div>
     </div>

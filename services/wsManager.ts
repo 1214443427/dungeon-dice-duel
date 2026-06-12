@@ -70,7 +70,7 @@ export function setupWebSocketServer(httpServer: Server){
         sessionParser(req as any, {} as any, ()=>{
             const session = (req as any).session
             // console.log(session)
-            if(!session || (session.userId === null && !session.isGuest)){
+            if(!session || (session.userId == null && !session.isGuest)){
                 socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
                 socket.destroy();
                 return
@@ -100,4 +100,5 @@ export function setupWebSocketServer(httpServer: Server){
             ws.send(JSON.stringify(engine.getState(token)))
         }
     })
+
 }

@@ -5,7 +5,7 @@ Items fixed since the audit are listed at the bottom.
 
 ## Gameplay correctness
 
-- [ ] **Multiplayer stats are never recorded, and the outcome perspective is wrong.**
+- [*] **Multiplayer stats are never recorded, and the outcome perspective is wrong.**
   `controllers/gameController.ts` (`playRound`): the `updateRun` block uses `result.outcome`,
   which is always computed from **p1's perspective** (`domain/diceGameEngine.ts`,
   `playRound`), and only the session that happened to resolve the round gets an update.
@@ -14,10 +14,13 @@ Items fixed since the audit are listed at the bottom.
   Keep tokens out of the public `MatchState` — the engine already stores each seat's
   token internally (`SeatState.token`); resolve token → user there or via
   `tokenToPlayerId` in `controllers/matchController.ts`. See notes in chat / below.
+
+
+
   - [ ] Decide run granularity: currently one `runs` row per *session*
         (`createMatch` only creates one when `!session.runId`), reused across matches.
         Per-match rows would mean creating a run per player at join/start instead.
-  - [ ] Decide how a draw counts — today it records as a loss for the caller.
+  - [*] Decide how a draw counts — today it records as a loss for the caller. ME: Doesn't record
 
 - [ ] **Single-player endpoints can corrupt a multiplayer match.**
   `engine.startBattle` never checks the mode, so `POST /api/matches/:id/battle/start`
@@ -42,9 +45,10 @@ Items fixed since the audit are listed at the bottom.
   the guest id). Mint the guest session here too (or drop the check), and fix the
   catch block: `res.status(500).json({message: error})` serializes an Error to `{}`.
 
-- [ ] **`getUserStats` lets guests through.**
+- [*] **`getUserStats` lets guests through.**
   Guests have a `session.userId`, so they get an empty runs list instead of 401.
-  Check `session.isGuest`.
+  Check `session.isGuest`. Fixed: `requireAuth` middleware on the route; stats page
+  now shows a sign-in prompt on 401 instead of a zeroed dashboard.
 
 - [ ] **Session hardening.**
   `server.ts`: hardcoded `'keyboard cat'` secret, missing `saveUninitialized`
@@ -79,9 +83,11 @@ Items fixed since the audit are listed at the bottom.
 - [ ] **Leftover server `console.log`s.** `services/wsManager.ts` ("broadcasting"),
   `controllers/gameController.ts` (`getAllHeroes` logs every matchId).
 
-- [ ] **Combat log `aria-live` spam.** `public/index.html`: the log text mutates every
+- [*] **Combat log `aria-live` spam.** `public/index.html`: the log text mutates every
   24 ms while typing, so screen readers re-announce partial text. Announce the full
   line once (e.g. a visually-hidden mirror node updated on `finishTyping`).
+  Fixed: visually-hidden `#combat-log-announcer` live region outside the aria-hidden
+  panel; `narrateRound`/`showVerdict` append each full line once.
 
 ## Known limitation (not a bug)
 

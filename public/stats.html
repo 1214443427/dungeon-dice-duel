@@ -22,9 +22,15 @@
     <main class="layout stats-main">
       <p class="stats-kicker">&#9884; Battle Record &#9884;</p>
 
-      <section class="stats-summary" id="stats-summary" aria-label="Overall stats"></section>
+      <!-- Shown instead of the dashboard when /api/auth/me/stats returns 401. -->
+      <section class="stats-card stats-signin" id="stats-signin" hidden>
+        <p class="stats-empty">Sign in to see your battle record.</p>
+        <a class="header-link-btn" href="/signin.html">Sign in</a>
+      </section>
 
-      <section class="stats-charts">
+      <section class="stats-summary" id="stats-summary" aria-label="Overall stats" data-requires-auth></section>
+
+      <section class="stats-charts" data-requires-auth>
         <div class="stats-card">
           <h3 class="stats-card__title">Win Rate</h3>
           <div class="donut-wrap" id="winrate-donut"></div>
@@ -40,7 +46,7 @@
         </div>
       </section>
 
-      <section class="stats-card">
+      <section class="stats-card" data-requires-auth>
         <h3 class="stats-card__title">Run Log</h3>
         <div id="runs-dashboard"></div>
       </section>

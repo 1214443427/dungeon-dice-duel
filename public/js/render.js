@@ -8,6 +8,8 @@ import { narrateRound, showVerdict } from './combatLog.js';
 const primaryActionBtn = document.querySelector('#roll-panel-btn');
 const resetBtn = document.querySelector('#reset-btn');
 const resetOverlay = document.querySelector('#reset-confirm');
+const homeBtn = document.querySelector('#home-btn');
+const forfeitOverlay = document.querySelector('#forfeit-confirm');
 const heroesGrid = document.querySelector('#heroes-grid');
 const statusMessage = document.querySelector('#status-message');
 const nextStepMessage = document.querySelector('#next-step-message');
@@ -18,9 +20,26 @@ const playerSlot = document.querySelector('#player-slot');
 const computerSlot = document.querySelector('#computer-slot');
 const statusPanel = document.querySelector('#status-panel');
 const headerChooseMessage = document.querySelector('#header-choose-message');
+const matchClosedOverlay = document.querySelector('#match-closed');
+const matchClosedText = document.querySelector('#match-closed-text');
 
 export function showStatus(text) {
   statusMessage.textContent = text;
+}
+
+// Shown imperatively (e.g. from the socket close handler), not by render():
+// once the server closes a match there is no state push left to react to.
+// index.js owns the Return Home button (#match-closed-home-btn).
+export function showMatchClosedModal(message) {
+  if (!matchClosedOverlay) return;
+  if (message) matchClosedText.textContent = message;
+  matchClosedOverlay.classList.add('is-open');
+  matchClosedOverlay.setAttribute('aria-hidden', 'false');
+}
+
+export function hideMatchClosedModal() {
+  matchClosedOverlay?.classList.remove('is-open');
+  matchClosedOverlay?.setAttribute('aria-hidden', 'true');
 }
 
 // ===== Animations =====
@@ -196,7 +215,7 @@ function statusText(state, me, mine, theirs, single) {
     return mine.ready ? 'Waiting for your opponent to choose a hero…' : 'Choose your hero below.';
   }
   if (state.phase === 'finished') {
-    return roundMessage(state, me);
+    return state.message
   }
   if (mine.rolled && !theirs.rolled) return 'You committed your roll. Waiting for your opponent…';
   if (!mine.rolled && theirs.rolled) return 'Your opponent is ready — roll to resolve the round!';
@@ -380,6 +399,18 @@ export function render() {
     // through the dialog, so their header button is parked.
     resetBtn.textContent = myPendingReset ? 'Cancel Request' : 'Restart Match';
     resetBtn.disabled = theyRequestedReset;
+  }
+
+  // -- Home / Forfeit button: Home outside a live battle, Forfeit during one --
+  const fighting = state.phase === 'in_progress';
+  if (homeBtn) {
+    homeBtn.textContent = fighting ? 'Forfeit' : 'Home';
+    homeBtn.classList.toggle('is-forfeit', fighting);
+  }
+  // The forfeit confirmation can't outlive the battle it asks about.
+  if (!fighting && forfeitOverlay?.classList.contains('is-open')) {
+    forfeitOverlay.classList.remove('is-open');
+    forfeitOverlay.setAttribute('aria-hidden', 'true');
   }
 
   if (state.phase === 'finished' && prev?.phase !== 'finished') {

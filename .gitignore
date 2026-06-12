@@ -26,6 +26,9 @@ database.db
 *.d.ts.map
 *.tsbuildinfo
 
+# Class practice. 
+guestManager.ts
+
 # Hand-written front-end scripts and ambient types are real source — keep them.
 !public/*.js
 !public/js/*.js

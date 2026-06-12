@@ -3,9 +3,11 @@ import { findExistingUser } from "../db/auth.js";
 import { getRunsByUserId } from "../db/runs.js";
 import { customAlphabet } from "nanoid";
 import { playerToken } from "./matchController.js";
+// import { guestManager } from "../services/guestManager.js";
 
 export function getLoggedUser(req: Request, res: Response){
     const session = req.session
+    // console.log(playerToken(req))
     if(session.isGuest){
         return res.json({ "isLoggedIn": false, "token": playerToken(req)})
     }
@@ -31,7 +33,7 @@ export function getLoggedUser(req: Request, res: Response){
 
 export function mintGuestToken(req: Request){
     const session = req.session
-    session.userId = Number(customAlphabet('0123456789', 10)());
+    // session.userId = guestManager.createGuestId()
     session.isGuest = true;
 }
 

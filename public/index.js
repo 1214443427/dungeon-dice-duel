@@ -8,7 +8,7 @@ import * as api from './js/api.js';
 import { game, applyState, onStateChange, resetMatchContext } from './js/store.js';
 import { render, showStatus, sweepRollButton } from './js/render.js';
 import { hideCombatLog } from './js/combatLog.js';
-import { connectSocket } from './js/socket.js';
+import { connectSocket, disconnectSocket } from './js/socket.js';
 import {
   setupLanding,
   openOverlay,
@@ -20,9 +20,13 @@ import {
 
 const primaryActionBtn = document.querySelector('#roll-panel-btn');
 const resetBtn = document.querySelector('#reset-btn');
+const homeBtn = document.querySelector('#home-btn');
 const heroesGrid = document.querySelector('#heroes-grid');
 const resetAcceptBtn = document.querySelector('#reset-accept-btn');
 const resetDeclineBtn = document.querySelector('#reset-decline-btn');
+const forfeitOverlay = document.querySelector('#forfeit-confirm');
+const forfeitConfirmBtn = document.querySelector('#forfeit-confirm-btn');
+const forfeitCancelBtn = document.querySelector('#forfeit-cancel-btn');
 
 const ROLL_SWEEP_MS = 460; // matches the button sweep animation in CSS
 
@@ -152,6 +156,30 @@ async function answerResetRequest(accept) {
   }
 }
 
+// Header home/forfeit button. Outside a live battle it returns to the start
+// menu; during one it asks for confirmation, then concedes via the forfeit
+// endpoint (the resulting finished state arrives via response + broadcast).
+function setForfeitConfirmOpen(open) {
+  forfeitOverlay?.classList.toggle('is-open', open);
+  forfeitOverlay?.setAttribute('aria-hidden', String(!open));
+}
+
+function goHome() {
+  if (game.mode === 'multi') disconnectSocket();
+  hideCombatLog();
+  openOverlay();
+}
+
+async function forfeitMatch() {
+  // The battle may have ended (e.g. via broadcast) while the dialog was open.
+  if (game.state?.phase !== 'in_progress') return;
+  try {
+    applyState(await api.forfeitMatch(game.matchId));
+  } catch (error) {
+    showStatus(error.message);
+  }
+}
+
 // ===== Game control wiring =====
 
 heroesGrid.addEventListener('click', (e) => {
@@ -178,6 +206,16 @@ primaryActionBtn.addEventListener('click', async () => {
   const action = primaryActionBtn.dataset.action;
   if (action === 'start') await confirmHero();
   else if (action === 'roll') await rollRound();
+});
+
+homeBtn?.addEventListener('click', () => {
+  if (game.state?.phase === 'in_progress') setForfeitConfirmOpen(true);
+  else goHome();
+});
+forfeitCancelBtn?.addEventListener('click', () => setForfeitConfirmOpen(false));
+forfeitConfirmBtn?.addEventListener('click', async () => {
+  setForfeitConfirmOpen(false);
+  await forfeitMatch();
 });
 
 resetBtn.addEventListener('click', resetMatch);

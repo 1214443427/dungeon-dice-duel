@@ -16,9 +16,10 @@ export type Engine = {
     /** Multiplayer: the seat owned by `token` selects a hero. */
     selectHero: (token: string, heroId: number | string) => SelectHeroResult;
     /** Neutral, perspective-aware snapshot for polling. Pass the caller's token to populate `youAre`. */
-    getState: (token?: string | null) => MatchState;
+    getState: (token?: string | null, forfeit? : boolean) => MatchState;
     getRunIds: () => {p1RunId: number|undefined, p2RunId: number|undefined}
     requestReset: (token: string, answer?:boolean) => ResetResult
+    forfeitMatch: (token: string) => MatchOutcome | EngineError;
 }
 
 export interface Hero {
@@ -34,7 +35,7 @@ export interface Hero {
 export type BattleOutcome = 'draw' | 'player_win' | 'player_loss' | 'ongoing';
 
 /** Neutral outcome used by the multiplayer match state. */
-export type MatchOutcome = 'ongoing' | 'p1_win' | 'p2_win' | 'draw';
+export type MatchOutcome = 'ongoing' | 'p1_win' | 'p2_win' | 'draw' | 'p1_forfeit' | 'p2_forfeit';
 
 /** Stable, machine-readable reason an engine operation failed. */
 export type EngineErrorCode =
@@ -125,6 +126,7 @@ export interface PublicSeat {
 }
 
 export interface MatchState {
+  seq: number; //keeps track of the current match state, so early states are discarded if arrived late.
   mode: GameMode;
   phase: MatchPhase;
   outcome: MatchOutcome;
@@ -175,6 +177,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
   let phase: MatchPhase = 'lobby';
   let lastRound: RoundRolls | null = null;
   let resetRequest: ResetRequest = { requested: false, requester: null, declined: false };
+  let seq = 0;
 
   const getMode = (): GameMode => mode;
 
@@ -199,11 +202,15 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
 
   const bothHeroesChosen = (): boolean => Boolean(seats.p1.hero && seats.p2.hero);
 
-  const neutralOutcome = (): MatchOutcome => {
+  const neutralOutcome = (forfeit?: boolean): MatchOutcome => {
     if (!bothHeroesChosen() || phase === 'lobby') return 'ongoing';
     const p1Dead = seats.p1.hp <= 0;
     const p2Dead = seats.p2.hp <= 0;
     if (p1Dead && p2Dead) return 'draw';
+    if (forfeit){
+      if (p2Dead) return 'p2_forfeit';
+      if (p1Dead) return 'p1_forfeit';
+    }
     if (p2Dead) return 'p1_win';
     if (p1Dead) return 'p2_win';
     return 'ongoing';
@@ -220,6 +227,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     const defenseRoll = rollPower(playerObj.hero!.defensePower);
     playerObj.rolled = true;
     playerObj.rolls = {attackRoll, defenseRoll}
+    seq += 1;
     return {
       attackRoll,
       defenseRoll
@@ -249,6 +257,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
       phase = 'finished';
     }
 
+    seq += 1;
     lastRound = {
       p1AttackRoll,
       p1DefenseRoll,
@@ -285,6 +294,8 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     }
     lastRound = null;
     phase = 'in_progress';
+    
+    seq += 1;
 
     return {
       playerHero,
@@ -382,6 +393,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     resetPlayer("p2")
     lastRound = null;
     phase = 'lobby';
+    seq += 1;
   };
 
   const resetPlayer = (player: "p1"|"p2"): void => {
@@ -415,6 +427,9 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     if (runId){
       seats[openSeat].runId = runId;
     }
+
+    seq += 1;
+
     return { seat: openSeat, state: getState(token) };
   };
 
@@ -446,6 +461,8 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
       lastRound = null;
     }
 
+    seq += 1;
+
     return { seat, state: getState(token) };
   };
 
@@ -464,9 +481,9 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     return seatState
   };
 
-  function getState(token?: string | null): MatchState {
+  function getState(token?: string | null, forfeit?: boolean): MatchState {
     const youAre = token ? seatForToken(token) : null;
-    const outcome = neutralOutcome();
+    const outcome = neutralOutcome(forfeit);
     // Your own committed dice for the current unresolved round (resolveRound clears `rolled`).
     const yourRolls = youAre && seats[youAre].rolled ? seats[youAre].rolls : null;
 
@@ -479,15 +496,30 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     } else if (phase === 'in_progress') {
       message = 'Battle in progress.';
     } else {
-      message =
-        outcome === 'draw'
-          ? 'The battle ended in a draw.'
-          : outcome === 'p1_win'
-          ? `${seats.p1.hero?.name ?? 'Player 1'} wins!`
-          : `${seats.p2.hero?.name ?? 'Player 2'} wins!`;
+      switch (outcome) {
+      case 'draw':
+        message = 'The battle ended in a draw.';
+        break;
+      case 'p1_win':
+        message = `${seats.p1.hero?.name ?? 'Player 1'} wins!`;
+        break;
+      case 'p2_win':
+        message = `${seats.p2.hero?.name ?? 'Player 2'} wins!`;
+        break;
+      case 'p1_forfeit':
+        message = `${seats.p1.hero?.name ?? 'Player 1'} forfeited. ${seats.p2.hero?.name ?? 'Player 2'} wins!`
+        break;
+      case 'p2_forfeit':
+        message = `${seats.p2.hero?.name ?? 'Player 2'} forfeited. ${seats.p1.hero?.name ?? 'Player 1'} wins!`
+        break;
+      default:
+        message = 'Combat continues!';
+    }
+
     }
 
     return {
+      seq,
       mode,
       phase,
       outcome,
@@ -512,6 +544,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     if(youAre===null){
       return {code:"NOT_JOINED", error: "You are not part of the game."}
     }
+    seq += 1;
     if (!resetRequest.requested){ //if fresh request, register the request and returns new state.
         resetRequest.requested = true
         resetRequest.requester = youAre
@@ -538,6 +571,21 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
         return {status:'canceled', state: getState(token)}
     }
   }
+
+  function forfeitMatch(token:string): MatchOutcome | EngineError {
+    const youAre = seatForToken(token);
+    if (youAre === null){
+      return {
+        code:"NOT_JOINED", 
+        error: "You are not part of the game."
+      }
+    }else{
+      seats[youAre].hp = 0;
+      phase = 'finished';
+      seq += 1;
+      return `${youAre}_forfeit` as MatchOutcome
+    }
+  }
   
 
   return {
@@ -552,6 +600,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     selectHero,
     getState,
     getRunIds,
-    requestReset
+    requestReset,
+    forfeitMatch
   };
 }
