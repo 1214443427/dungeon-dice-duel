@@ -3,6 +3,8 @@ import type { MatchState } from "../domain/diceGameEngine.js";
 import type { IncomingMessage } from "node:http";
 import type { Server } from 'http'
 import { matchManager } from "./matchManager.js";
+import { sessionParser } from "../middleware/sessionParser.js";
+import { playerToken } from "../controllers/matchController.js";
 
 const BASE_URL = import.meta.url
 
@@ -33,7 +35,7 @@ class WsManager {
     }
 
     broadcast(matchId: string, getStateForToken: (token:string) => MatchState) {
-        console.log("broadcasting")
+        // console.log("broadcasting")
         const clients = this.matchClients.get(matchId)
         if(!clients) return
         for (const client of clients){
@@ -59,19 +61,41 @@ class WsManager {
 export const wsManager = new WsManager()
 
 export function setupWebSocketServer(httpServer: Server){
-    const wss = new WebSocketServer( { server: httpServer, path: '/ws' })
-    wss.on('connection', (ws, req: IncomingMessage) => {
-        const url = new URL(req.url!, `http://localhost:3000`)
-        const matchId = url.searchParams.get('matchId')
-        const token = url.searchParams.get('token')
+    const wss = new WebSocketServer({ noServer: true })
 
-        if(!matchId || !token){
-            ws.close(1008, 'matchId and token required')
+    httpServer.on('upgrade', (req, socket, head)=>{
+        const url = new URL(req.url!, `http://${req.headers.host}`)
+        if(url.pathname !== '/ws') { socket.destroy(); return}
+
+        sessionParser(req as any, {} as any, ()=>{
+            const session = (req as any).session
+            // console.log(session)
+            if(!session || (session.userId === null && !session.isGuest)){
+                socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n')
+                socket.destroy();
+                return
+            }
+            wss.handleUpgrade(req, socket, head, (ws)=>{
+                wss.emit('connection', ws, req)
+            })
+        })
+
+    })
+
+    wss.on('connection', (ws, req: IncomingMessage) => {
+        const url = new URL(req.url!, `http://${req.headers.host}`)
+        const matchId = url.searchParams.get('matchId')
+        const token = playerToken(req as any)
+        // console.log(token)
+        const engine = matchManager.getMatch(matchId ?? '')
+        if(!matchId || !engine){
+            ws.close(1008, 'match not found')
             return
         }
 
+        if (engine.getState(token).youAre == null) { ws.close(1008, 'not a participant'); return }
+
         wsManager.subscribe(matchId, token, ws)
-        const engine = matchManager.getMatch(matchId)
         if(engine){
             ws.send(JSON.stringify(engine.getState(token)))
         }

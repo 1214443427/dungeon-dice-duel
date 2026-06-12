@@ -71,5 +71,7 @@ export async function playRound(matchId) {
 
 export async function resetBattle(matchId, answer = true) {
   const response = await postJson(`/api/matches/${matchId}/battle/reset`, { answer });
-  return readJson(response, 'Failed to reset battle.');
+  const data = await readJson(response, 'Failed to reset battle.');
+  // The reset endpoint wraps the state with the request status: { result, state }.
+  return data.state ?? data;
 }

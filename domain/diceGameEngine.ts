@@ -138,7 +138,12 @@ export interface MatchState {
   resetRequest: ResetRequest;
 }
 
-interface ResetRequest { requested: boolean, requester: Seat | null }
+interface ResetRequest {
+  requested: boolean,
+  requester: Seat | null,
+  /** The previous request was declined; cleared on the next request, accept, or resolved round. */
+  declined: boolean,
+}
 
 interface SeatState {
   token: string | null; // occupant identifier; 'computer' for the AI seat
@@ -169,7 +174,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
   };
   let phase: MatchPhase = 'lobby';
   let lastRound: RoundRolls | null = null;
-  let resetRequest: ResetRequest = { requested: false, requester: null };
+  let resetRequest: ResetRequest = { requested: false, requester: null, declined: false };
 
   const getMode = (): GameMode => mode;
 
@@ -238,6 +243,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     p1.hp = Math.max(0, p1.hp - damageToP1);
     p1.rolled = false
     p2.rolled = false
+    resetRequest.declined = false // combat moved on; drop the stale notice
 
     if (p1.hp <= 0 || p2.hp <= 0) {
       phase = 'finished';
@@ -509,18 +515,21 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     if (!resetRequest.requested){ //if fresh request, register the request and returns new state.
         resetRequest.requested = true
         resetRequest.requester = youAre
+        resetRequest.declined = false
         return {status:'requested', state: getState(token)}
     }
-    if ( resetRequest.requester && youAre !== resetRequest.requester ){ 
+    if ( resetRequest.requester && youAre !== resetRequest.requester ){
       //if an request already exists and is not from the current player, handle according to answer.
         if(answer){
           resetBattle()
           resetRequest.requested = false;
           resetRequest.requester = null;
+          resetRequest.declined = false;
           return {status: 'success', state: getState(token)}
         }else{
           resetRequest.requested = false;
           resetRequest.requester = null;
+          resetRequest.declined = true; //surfaced to the requester via state
           return {status: 'failed', state: getState(token)}
         }
       }else{ //repeated request from the same user

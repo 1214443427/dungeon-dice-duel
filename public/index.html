@@ -91,6 +91,7 @@
         <div class="combat-log" id="combat-log" aria-hidden="true">
           <p class="combat-log__title">&#128220; Round Result</p>
           <p class="combat-log__text" id="combat-log-text" aria-live="polite"></p>
+          <p class="combat-log__verdict" id="combat-log-verdict" hidden></p>
         </div>
         <div class="status-actions">
           <button id="roll-panel-btn" type="button">Roll Round</button>
@@ -146,6 +147,8 @@
           </div>
           <div class="landing-account is-hidden" id="landing-account-user">
             <button type="button" class="landing-link" id="landing-logout-btn">Log out</button>
+            <span class="landing-account__sep">&middot;</span>
+            <a class="landing-link" href="/stats.html">Stats</a>
           </div>
         </section>
 

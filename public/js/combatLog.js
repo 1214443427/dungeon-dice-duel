@@ -2,6 +2,7 @@
 
 const combatLog = document.querySelector('#combat-log');
 const combatLogText = document.querySelector('#combat-log-text');
+const combatLogVerdict = document.querySelector('#combat-log-verdict');
 
 const TYPE_SPEED_MS = 24;
 let typeTimer = null;
@@ -16,9 +17,30 @@ export function finishTyping() {
   combatLog?.classList.remove('is-typing');
 }
 
+function clearVerdict() {
+  if (!combatLogVerdict) return;
+  combatLogVerdict.hidden = true;
+  combatLogVerdict.textContent = '';
+  combatLogVerdict.className = 'combat-log__verdict';
+}
+
+/** Shows the battle outcome inside the log. kind: 'win' | 'lose' | 'draw' */
+export function showVerdict(text, kind) {
+  if (!combatLog || !combatLogVerdict) return;
+  combatLog.classList.add('is-open');
+  combatLog.setAttribute('aria-hidden', 'false');
+  combatLogVerdict.hidden = false;
+  combatLogVerdict.textContent = text;
+  combatLogVerdict.className = `combat-log__verdict combat-log__verdict--${kind}`;
+  // Force a reflow so the pop animation replays on repeat verdicts.
+  void combatLogVerdict.offsetWidth;
+  combatLogVerdict.classList.add('is-show');
+}
+
 /** Hides and clears the log (new match / reset). */
 export function hideCombatLog() {
   finishTyping();
+  clearVerdict();
   typeFullText = '';
   if (combatLogText) combatLogText.textContent = '';
   combatLog?.classList.remove('is-open');
@@ -29,6 +51,7 @@ export function hideCombatLog() {
 export function narrateRound(lines) {
   if (!combatLog || !combatLogText) return;
   finishTyping();
+  clearVerdict(); // a fresh round replaces any earlier outcome
   typeFullText = lines.filter(Boolean).join('\n');
   combatLogText.textContent = '';
   combatLog.classList.add('is-open', 'is-typing');

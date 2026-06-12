@@ -11,7 +11,7 @@ export function createGameController(matches: MatchManager) {
     const getAllHeroes = (req: Request<{matchId: string}>, res: Response<{heroes: Hero[]} | {error:string}>) => {
         const {matchId} = req.params
 
-        console.log(matchId, req.params)
+        // console.log(matchId, req.params)
 
         const engine = matches.getMatch(matchId)
 
@@ -56,6 +56,7 @@ export function createGameController(matches: MatchManager) {
                 if(result.success){
                     runId = result.runId
                     session.runId = result.runId
+                    session.runMatchId = matchId
                 }else{
                     return res.status(500).json({message: result.message})
                 }
@@ -108,7 +109,7 @@ export function createGameController(matches: MatchManager) {
 
     const resetRound = (
         req: Request<{matchId: string}, unknown, {answer: boolean}>,
-        res: Response<MatchState | {message: string}>
+        res: Response<{result:string, state:MatchState} | {message: string}>
     ) => {
         const {matchId} = req.params
         const engine = matches.getMatch(matchId)
@@ -122,11 +123,20 @@ export function createGameController(matches: MatchManager) {
         try{
             if(engine.getMode()==='single'){
                 engine.resetBattle()
+                res.json({
+                    result: 'success',
+                    state: engine.getState(playerToken(req))})
             }else{
-                engine.requestReset(playerToken(req), answer)
-            }
+                const result = engine.requestReset(playerToken(req), answer)
+                if("error" in result){
+                    res.status(400).json({message: result.error})
+                }else{
+                    res.json({
+                        result: result.status,
+                        state:engine.getState(playerToken(req))})
+                    }
+                }
             wsManager.broadcast(matchId, (token)=>engine.getState(token))
-            res.json(engine.getState(playerToken(req)))
         }catch(error){
             res.status(500).json({message: "Error resetting battle."})
         }

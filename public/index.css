@@ -848,55 +848,46 @@ button:disabled {
   100% { opacity: 0; transform: translate(-50%, -52px) scale(1); }
 }
 
-/* Win/lose/draw banner overlay. */
-.result-banner {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+/* Win/lose/draw verdict, displayed inside the combat log parchment. */
+.combat-log__verdict {
+  margin: 0.5rem 0 0.1rem;
   text-align: center;
-  padding: 1rem;
   font-family: var(--font-display);
-  font-size: clamp(2.2rem, 9vw, 5.5rem);
+  font-size: 1.7rem;
   font-weight: 900;
-  letter-spacing: 0.02em;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 1500;
+  letter-spacing: 0.08em;
+  border-top: 1px solid rgba(107, 79, 42, 0.4);
+  padding-top: 0.45rem;
 }
 
-.result-banner.is-show {
-  animation: bannerPop 2.6s ease forwards;
+.combat-log__verdict--win {
+  color: #8a6414;
+  text-shadow: 0 0 14px rgba(232, 163, 61, 0.55);
 }
 
-.result-banner--win {
-  color: #ffd76a;
-  text-shadow: 0 0 30px rgba(255, 200, 80, 0.7);
+.combat-log__verdict--lose {
+  color: #8a2e14;
 }
 
-.result-banner--lose {
-  color: #ff6b7a;
-  text-shadow: 0 0 30px rgba(255, 60, 80, 0.6);
+.combat-log__verdict--draw {
+  color: #6b5b3a;
 }
 
-.result-banner--draw {
-  color: #ece2cb;
-  text-shadow: 0 0 24px rgba(230, 215, 180, 0.5);
+.combat-log__verdict.is-show {
+  animation: verdictPop 0.6s ease;
 }
 
-@keyframes bannerPop {
-  0% { opacity: 0; transform: scale(0.6); }
-  15% { opacity: 1; transform: scale(1.06); }
-  80% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(1); }
+@keyframes verdictPop {
+  0% { opacity: 0; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.12); }
+  100% { transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .battle-card.is-rolling-dice .stat-roll-tile,
   .battle-card.is-hit,
   .damage-float,
-  .result-banner.is-show {
+  .combat-log__verdict.is-show {
     animation: none;
   }
 }
@@ -1326,6 +1317,7 @@ button:disabled {
 }
 
 .landing-link {
+  display: inline-block;
   padding: 0.35rem 0.4rem;
   background: none;
   border: none;
@@ -1334,6 +1326,7 @@ button:disabled {
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
+  text-decoration: none; /* anchors styled the same as button links */
 }
 
 .landing-link:hover {

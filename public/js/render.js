@@ -3,7 +3,7 @@
 // narration are driven by deltas against the previous render.
 
 import { game } from './store.js';
-import { narrateRound } from './combatLog.js';
+import { narrateRound, showVerdict } from './combatLog.js';
 
 const primaryActionBtn = document.querySelector('#roll-panel-btn');
 const resetBtn = document.querySelector('#reset-btn');
@@ -50,19 +50,6 @@ function animateDamage(slotEl, amount) {
   float.textContent = `-${amount}`;
   slotEl.appendChild(float);
   setTimeout(() => float.remove(), 1100);
-}
-
-// kind: 'win' | 'lose' | 'draw'
-function showResultBanner(text, kind) {
-  let banner = document.getElementById('result-banner');
-  if (!banner) {
-    banner = document.createElement('div');
-    banner.id = 'result-banner';
-    document.body.appendChild(banner);
-  }
-  banner.className = `result-banner result-banner--${kind}`;
-  banner.textContent = text;
-  restartAnimation(banner, 'is-show', 2600);
 }
 
 // ===== Battle cards =====
@@ -196,6 +183,9 @@ function statusText(state, me, mine, theirs, single) {
     return state.resetRequest.requester === me
       ? 'Restart requested — waiting for your opponent to respond…'
       : 'Your opponent wants to restart the match.';
+  }
+  if (!single && state.resetRequest?.declined) {
+    return 'The restart request was declined — the battle continues!';
   }
   if (state.phase === 'lobby') {
     if (single) {
@@ -381,17 +371,21 @@ export function render() {
   }
 
   // -- Restart request: project it onto the UI; index.js owns the responses --
+  const myPendingReset = !single && resetRequest.requested && resetRequest.requester === me;
   const theyRequestedReset = !single && resetRequest.requested && resetRequest.requester !== me;
   resetOverlay?.classList.toggle('is-open', theyRequestedReset);
   resetOverlay?.setAttribute('aria-hidden', String(!theyRequestedReset));
-  // While a request is pending, the header button is parked: the requester
-  // shouldn't re-request and the responder should answer via the dialog.
-  if (resetBtn) resetBtn.disabled = !single && resetRequest.requested;
+  if (resetBtn) {
+    // Requester can withdraw via the same button; the responder answers
+    // through the dialog, so their header button is parked.
+    resetBtn.textContent = myPendingReset ? 'Cancel Request' : 'Restart Match';
+    resetBtn.disabled = theyRequestedReset;
+  }
 
   if (state.phase === 'finished' && prev?.phase !== 'finished') {
     const won = (state.outcome === 'p1_win' && me === 'p1') || (state.outcome === 'p2_win' && me === 'p2');
     const kind = state.outcome === 'draw' ? 'draw' : won ? 'win' : 'lose';
-    showResultBanner(kind === 'win' ? 'Victory!' : kind === 'lose' ? 'Defeat' : 'Draw', kind);
+    showVerdict(kind === 'win' ? '⚔ Victory! ⚔' : kind === 'lose' ? 'Defeat…' : 'A Draw', kind);
   }
 
   game.prevRender = {

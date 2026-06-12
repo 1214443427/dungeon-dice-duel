@@ -6,6 +6,7 @@ import { meRouter } from './routes/meRoute.js';
 import { matchRouter } from './routes/matchRoute.js';
 import { createServer } from 'http'
 import { setupWebSocketServer } from './services/wsManager.js'
+import { sessionParser } from './middleware/sessionParser.js';
 
 declare module 'express-session' {
   interface SessionData {
@@ -19,10 +20,7 @@ declare module 'express-session' {
 const PORT = 3000
 export const app = express()
 app.use(express.json())
-app.use(session({
-    secret: 'keyboard cat',
-    resave: false,
-}))
+app.use(sessionParser)
 
 app.use(express.static("public"))
 
