@@ -78,6 +78,9 @@ export function setupWebSocketServer(httpServer: Server){
     httpServer.on('upgrade', (req, socket, head)=>{
         const url = new URL(req.url!, `http://${req.headers.host}`)
         if(url.pathname !== '/ws') { socket.destroy(); return}
+        
+        const allowed = new Set([process.env.APP_ORIGIN ?? 'http://localhost:3000']);
+        if (!allowed.has(req.headers.origin ?? '')) { socket.destroy(); return; }
 
         sessionParser(req as any, {} as any, ()=>{
             const session = (req as any).session

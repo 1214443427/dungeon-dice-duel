@@ -74,11 +74,12 @@ export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session
                 if(result.success){
                     runId = result.runId
                     session.runId = result.runId
-                    session.runMatchId = matchId
+                    // session.runMatchId = matchId #moved to line 82
                 }else{
                     return res.status(500).json({message: result.message})
                 }
             }
+            session.runMatchId = matchId
             const result:JoinSeatResult = game.joinSeat(playerToken(req), runId)
             if('error' in result){
                 const status = result.code === "MATCH_FULL" ? 409 : 400

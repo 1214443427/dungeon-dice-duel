@@ -8,6 +8,7 @@ import { createServer } from 'http'
 import { setupWebSocketServer } from './services/wsManager.js'
 import { sessionParser } from './middleware/sessionParser.js';
 
+
 declare module 'express-session' {
   interface SessionData {
     userId: number;
