@@ -20,6 +20,8 @@ export type Engine = {
     getRunIds: () => {p1RunId: number|undefined, p2RunId: number|undefined}
     requestReset: (token: string, answer?:boolean) => ResetResult
     forfeitMatch: (token: string) => MatchOutcome | EngineError;
+    disconnect: (token: string) => boolean | EngineError;
+    reconnect: (token: string) => boolean | EngineError;
 }
 
 export interface Hero {
@@ -122,6 +124,7 @@ export interface PublicSeat {
   hero: Hero | null;
   hp: number;
   maxHp: number;
+  disconnected: boolean;
   runId?: number;
 }
 
@@ -154,6 +157,7 @@ interface SeatState {
   hp: number;
   rolled: boolean,
   rolls: DiceRolls,
+  disconnected: boolean;
   runId?: number;
 }
 
@@ -170,9 +174,25 @@ function rollPower(power: number): number {
 
 export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):Engine {
   const seats: Record<Seat, SeatState> = {
-    p1: { token: null, isComputer: false, hero: null, hp: 0, rolled: false, rolls: {attackRoll:0, defenseRoll:0}},
+    p1: {
+      token: null,
+      isComputer: false,
+      hero: null,
+      hp: 0,
+      rolled: false,
+      rolls: { attackRoll: 0, defenseRoll: 0 },
+      disconnected: false,
+    },
     // In single-player the second seat is always the computer.
-    p2: { token: mode === 'single' ? COMPUTER_TOKEN : null, isComputer: mode === 'single', hero: null, hp: 0, rolled: false, rolls: {attackRoll:0, defenseRoll:0}},
+    p2: {
+      token: mode === 'single' ? COMPUTER_TOKEN : null,
+      isComputer: mode === 'single',
+      hero: null,
+      hp: 0,
+      rolled: false,
+      rolls: { attackRoll: 0, defenseRoll: 0 },
+      disconnected: false,
+    },
   };
   let phase: MatchPhase = 'lobby';
   let lastRound: RoundRolls | null = null;
@@ -287,8 +307,24 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     }
 
     // Claim p1 for the caller so getState(token) can report youAre in single player.
-    seats.p1 = { token: token ?? seats.p1.token, isComputer: false, hero: playerHero, hp: playerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
-    seats.p2 = { token: COMPUTER_TOKEN, isComputer: true, hero: computerHero, hp: computerHero.maxHp, rolled: false, rolls: {attackRoll:0, defenseRoll:0}};
+    seats.p1 = { 
+      token: token ?? seats.p1.token, 
+      isComputer: false, 
+      hero: playerHero, 
+      hp: playerHero.maxHp, 
+      rolled: false, 
+      rolls: { attackRoll: 0, defenseRoll: 0 }, 
+      disconnected: seats.p1.disconnected 
+    };
+    seats.p2 = { 
+      token: COMPUTER_TOKEN, 
+      isComputer: true, 
+      hero: computerHero, 
+      hp: computerHero.maxHp, 
+      rolled: false, 
+      rolls: { attackRoll: 0, defenseRoll: 0 }, 
+      disconnected: false 
+    };
     if(runId){
       seats.p1.runId = runId
     }
@@ -412,6 +448,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     if (mode !== 'multi') {
       return { code: 'NOT_MULTIPLAYER', error: 'This match is not a multiplayer match.' };
     }
+    // console.log(token)
 
     const existing = seatForToken(token);
     if (existing) {
@@ -429,7 +466,7 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     }
 
     seq += 1;
-
+    // console.log(seats.p1.token, seats.p2.token)
     return { seat: openSeat, state: getState(token) };
   };
 
@@ -477,12 +514,14 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
       hero: s.hero,
       hp: s.hp,
       maxHp: s.hero?.maxHp ?? 0,
+      disconnected: s.disconnected
     };
     return seatState
   };
 
   function getState(token?: string | null, forfeit?: boolean): MatchState {
     const youAre = token ? seatForToken(token) : null;
+    // console.log(token, seats.p2.token)
     const outcome = neutralOutcome(forfeit);
     // Your own committed dice for the current unresolved round (resolveRound clears `rolled`).
     const yourRolls = youAre && seats[youAre].rolled ? seats[youAre].rolls : null;
@@ -587,6 +626,37 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     }
   }
   
+  function disconnect(token:string):boolean | EngineError{
+    const youAre = seatForToken(token);
+    if (youAre === null){
+      return {
+        code:"NOT_JOINED", 
+        error: "You are not part of the game."
+      }
+    }
+    else{
+      if (seats[youAre].disconnected) return false
+      seq += 1;
+      seats[youAre].disconnected = true;
+      return true
+    }
+  }
+
+  function reconnect(token:string):boolean | EngineError{
+    const youAre = seatForToken(token);
+    if (youAre === null){
+      return {
+        code:"NOT_JOINED", 
+        error: "You are not part of the game."
+      }
+    }
+    else{
+      if (!seats[youAre].disconnected) return false
+      seq += 1;
+      seats[youAre].disconnected = false;
+      return true
+    }
+  }
 
   return {
     getMode,
@@ -601,6 +671,8 @@ export function createDiceGameEngine(heroes: Hero[], mode: GameMode = 'single'):
     getState,
     getRunIds,
     requestReset,
-    forfeitMatch
+    forfeitMatch,
+    disconnect,
+    reconnect
   };
 }

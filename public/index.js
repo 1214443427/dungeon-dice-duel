@@ -6,7 +6,7 @@ import { checkAuth, renderGreeting, showHideMenuItems } from './authUI.js';
 import { logout } from './logout.js';
 import * as api from './js/api.js';
 import { game, applyState, onStateChange, resetMatchContext } from './js/store.js';
-import { render, showStatus, sweepRollButton } from './js/render.js';
+import { hideMatchClosedModal, render, showStatus, sweepRollButton } from './js/render.js';
 import { hideCombatLog } from './js/combatLog.js';
 import { connectSocket, disconnectSocket } from './js/socket.js';
 import {
@@ -27,6 +27,7 @@ const resetDeclineBtn = document.querySelector('#reset-decline-btn');
 const forfeitOverlay = document.querySelector('#forfeit-confirm');
 const forfeitConfirmBtn = document.querySelector('#forfeit-confirm-btn');
 const forfeitCancelBtn = document.querySelector('#forfeit-cancel-btn');
+const matchClosedHomeBtn = document.querySelector('#match-closed-home-btn')
 
 const ROLL_SWEEP_MS = 460; // matches the button sweep animation in CSS
 
@@ -222,6 +223,11 @@ resetBtn.addEventListener('click', resetMatch);
 resetAcceptBtn?.addEventListener('click', () => answerResetRequest(true));
 resetDeclineBtn?.addEventListener('click', () => answerResetRequest(false));
 document.getElementById('logout-btn')?.addEventListener('click', logout);
+
+matchClosedHomeBtn?.addEventListener('click', () => {
+  hideMatchClosedModal()
+  goHome()
+})
 
 // ===== Boot =====
 

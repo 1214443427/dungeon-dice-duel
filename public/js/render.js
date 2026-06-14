@@ -156,10 +156,16 @@ function renderBattleCard(containerEl, hero, emptyText, currentHp, rollMode) {
   `;
 }
 
-function setSlotLabel(slotEl, baseText, rolled) {
+function setSlotLabel(slotEl, baseText, { rolled = false, disconnected = false } = {}) {
   const label = slotEl?.querySelector('.battle-label');
   if (!label) return;
-  label.innerHTML = rolled ? `${baseText}<span class="roll-flag">rolled ✓</span>` : baseText;
+  // Disconnect is the more urgent flag, so it wins over the per-round "rolled" tick.
+  const flag = disconnected
+    ? '<span class="dc-flag">⚠ offline</span>'
+    : rolled
+    ? '<span class="roll-flag">rolled ✓</span>'
+    : '';
+  label.innerHTML = `${baseText}${flag}`;
 }
 
 function rollsForSeat(lastRound, seat) {
@@ -197,7 +203,11 @@ function roundMessage(state, me) {
 
 // Status line covering both modes and the multiplayer commit-then-resolve flow.
 function statusText(state, me, mine, theirs, single) {
-  // A pending restart request overrides everything else.
+  // A dropped opponent can't act until they're back, so it leads the status line.
+  if (!single && theirs.disconnected && state.phase !== 'finished') {
+    return 'Your opponent disconnected — waiting for them to reconnect…';
+  }
+  // A pending restart request overrides the normal status flow.
   if (!single && state.resetRequest?.requested) {
     return state.resetRequest.requester === me
       ? 'Restart requested — waiting for your opponent to respond…'
@@ -283,8 +293,8 @@ export function render() {
     mode: game.mode,
     selected: game.selectedHeroId,
     yourRolls: state.yourRolls,
-    mine: [mine.hp, mine.rolled, mine.hero?.id ?? null, mine.occupied],
-    theirs: [theirs.hp, theirs.rolled, theirs.hero?.id ?? null, theirs.occupied],
+    mine: [mine.hp, mine.rolled, mine.hero?.id ?? null, mine.occupied, mine.disconnected],
+    theirs: [theirs.hp, theirs.rolled, theirs.hero?.id ?? null, theirs.occupied, theirs.disconnected],
     lastRound: state.lastRound,
     heroCount: game.heroes.length,
     resetRequest: resetRequest
@@ -326,8 +336,14 @@ export function render() {
   renderBattleCard(computerSlot, theirs.hero, oppEmptyText, theirs.hp, oppRollMode);
 
   const liveRound = state.phase === 'in_progress';
-  setSlotLabel(playerSlot, 'You', liveRound && mine.rolled);
-  setSlotLabel(computerSlot, single ? 'Computer' : 'Opponent', liveRound && theirs.rolled);
+  setSlotLabel(playerSlot, 'You', {
+    rolled: liveRound && mine.rolled,
+    disconnected: !single && mine.disconnected,
+  });
+  setSlotLabel(computerSlot, single ? 'Computer' : 'Opponent', {
+    rolled: liveRound && theirs.rolled,
+    disconnected: !single && theirs.disconnected,
+  });
 
   // -- Action button --
   const btn = actionButtonState(state, mine, single);

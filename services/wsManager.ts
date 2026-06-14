@@ -18,7 +18,19 @@ class WsManager {
             this.matchClients.set(matchId, new Set())
         }
         this.matchClients.get(matchId)!.add({ws, token})
-        ws.on('close', ()=>this.unsubscribe(matchId, ws))
+        ws.on('close', ()=>{
+            this.unsubscribe(matchId, ws)
+            //set up a leave state in the game engine.
+            console.log('on close')
+            const engine = matchManager.getMatch(matchId);
+            if(engine){
+                const stillConnected = [...(this.matchClients.get(matchId) ?? [])]
+                    .some(c => c.token === token)
+                if (stillConnected) return
+                engine.disconnect(token)
+                this.broadcast(matchId, (t) => engine.getState(t))
+            }
+        })
     }
 
     unsubscribe(matchId:string, ws:WebSocket){
@@ -97,7 +109,12 @@ export function setupWebSocketServer(httpServer: Server){
 
         wsManager.subscribe(matchId, token, ws)
         if(engine){
-            ws.send(JSON.stringify(engine.getState(token)))
+            let currentState = engine.getState(token)
+            if (currentState.seats.p1.disconnected || currentState.seats.p2.disconnected){
+                engine.reconnect(token)
+                currentState = engine.getState(token)
+            }
+            wsManager.broadcast(matchId, (token) => engine.getState(token))
         }
     })
 

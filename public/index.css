@@ -798,6 +798,13 @@ button:disabled {
   color: #b2d98a;
 }
 
+.battle-label .dc-flag {
+  margin-left: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #e8a33d;
+}
+
 /* Dice roll: jitter the roll tiles when a roll lands. */
 @keyframes diceRoll {
   0% { transform: translateY(0) rotate(0); }
