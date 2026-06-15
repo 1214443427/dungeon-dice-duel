@@ -196,6 +196,12 @@ export function createGameController(matches: MatchManager) {
             if(typeof(result)!=='string'){
                 return res.status(409).json({ message: result.error })
             }else{
+                const {p1RunId, p2RunId} = engine.getRunIds()
+                if(p1RunId){
+                    updateRun(p1RunId, result === 'p2_forfeit')
+                }if(p2RunId){
+                    updateRun(p2RunId, result === 'p2_forfeit')
+                }
                 wsManager.broadcast(matchId, (token)=>engine.getState(token, true))
                 return res.json(engine.getState(playerToken(req), true))
             }

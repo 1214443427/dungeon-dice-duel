@@ -3,7 +3,7 @@ import SqliteStoreFactory from 'better-sqlite3-session-store';
 import sqlite from "better-sqlite3";
 
 const SqliteStore = SqliteStoreFactory(session);
-const db = new sqlite("sessions.db", { verbose: console.log });
+const db = new sqlite("sessions.db");
 
 const secrets = [process.env.SESSION_SECRET, process.env.SESSION_SECRET_OLD]
     .filter(Boolean) as string[];

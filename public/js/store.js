@@ -20,7 +20,6 @@ export function onStateChange(listener) {
 
 /** Accept an authoritative MatchState (HTTP response or WS push) and notify. */
 export function applyState(state) {
-  // console.log('applying state', state)
   if (!state || !state.seats) return;
   const prevState = game.state;
   if (prevState && prevState.seq > state.seq) return;

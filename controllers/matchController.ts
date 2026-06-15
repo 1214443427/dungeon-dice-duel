@@ -94,4 +94,56 @@ export function joinMatch(req: Request<{ inviteCode: string }, unknown, {session
     }
 }
 
+export function findActiveMatch(req: Request<{}, unknown, {session: SessionData}>, res: Response<{
+    activeGameFound: boolean,
+    message: string,
+    matchId?: string,
+    phase?: string,
+    inviteCode?: string,
+    } | {
+    message:string
+}
+>){
+    const session = req.session
+    try{
+        const engine = matchManager.getMatch(session.runMatchId || "")
+        if(!engine || engine.getMode()!=="multi"){
+            return res.json(
+                {
+                    "activeGameFound": false,
+                    "message": "No active match. The match might no longer be active."
+                }
+            )
+        }
+        const state = engine.getState(playerToken(req))
+        if(state.phase === 'finished'){
+            return res.json(
+                {
+                    "activeGameFound": false,
+                    "message": "The match is already finished."
+                }
+            )
+        }
+        if(state.youAre == null){
+            return res.json(
+                {
+                    "activeGameFound": false,
+                    "message": "You are not part of the match."
+                }
+            )
+        }
+        return res.json(
+            {
+                "activeGameFound": true,
+                "message": "Match found. Reconnecting...",
+                "matchId": session.runMatchId,
+                "phase": state.phase,
+                "inviteCode": matchManager.getInviteCode(session.runMatchId!)
+            }
+        )
+
+    }catch(error){
+        res.status(500).json({"message": "internal server error."})
+    }
+}
 

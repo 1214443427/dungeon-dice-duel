@@ -36,7 +36,7 @@ export async function createMatch(mode = 'single') {
 }
 
 export async function joinMatch(inviteCode) {
-  const response = await fetch(`/api/match/join/${encodeURIComponent(inviteCode)}`);
+  const response = await postJson(`/api/match/join/${encodeURIComponent(inviteCode)}`);
   return readJson(response, 'Failed to join match.');
 }
 
@@ -80,4 +80,10 @@ export async function resetBattle(matchId, answer = true) {
   const data = await readJson(response, 'Failed to reset battle.');
   // The reset endpoint wraps the state with the request status: { result, state }.
   return data.state ?? data;
+}
+
+export async function getActiveMatchId() {
+  const response = await fetch(`/api/match/active`);
+  const data = await readJson(response, 'Failed to find match.')
+  return data
 }

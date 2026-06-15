@@ -1,113 +1,134 @@
 # Bug TODO
 
-Open issues from the code audit (2026-06-10), ordered roughly by impact.
-Items fixed since the audit are listed at the bottom.
+Fresh full-app audit (2026-06-14). The previous list (2026-06-10) was stale — most
+of its items are now fixed in code (session store + secret rotation, WS auth via the
+session cookie + participant check, match TTL sweep in `MatchManager`, per-token
+broadcast, `requireAuth` on stats, combat-log live region). Those are listed at the
+bottom under "Resolved since last audit".
 
-## Gameplay correctness
+Findings below are ordered by impact. Items marked **[verified]** were reproduced
+against the running server during this audit.
 
-- [*] **Multiplayer stats are never recorded, and the outcome perspective is wrong.**
-  `controllers/gameController.ts` (`playRound`): the `updateRun` block uses `result.outcome`,
-  which is always computed from **p1's perspective** (`domain/diceGameEngine.ts`,
-  `playRound`), and only the session that happened to resolve the round gets an update.
-  Fix direction (agreed): attribute results per seat token at terminal outcome using the
-  *neutral* outcome (`p1_win` / `p2_win` / `draw`), updating both players' records.
-  Keep tokens out of the public `MatchState` — the engine already stores each seat's
-  token internally (`SeatState.token`); resolve token → user there or via
-  `tokenToPlayerId` in `controllers/matchController.ts`. See notes in chat / below.
+## High impact
 
+- [ ] **`.env` is never loaded — sessions are signed with the insecure dev fallback.** **[verified]**
+  Nothing loads `.env`: no `dotenv`, no `--env-file`, no `process.loadEnvFile()`
+  (start script is just `npx tsx watch server.ts`). So `SESSION_SECRET`,
+  `NODE_ENV`, `APP_ORIGIN`, `DATABASE_PATH` are all undefined at runtime, and
+  `middleware/sessionParser.ts` falls back to `["dev-only-insecure-secret"]`.
+  Anyone who knows that string can forge session cookies. Fix: load the env file
+  (`import 'dotenv/config'` + dependency, or run via `tsx --env-file=.env` /
+  `node --env-file`). Also the file uses `KEY = value` with spaces around `=` —
+  switch to `KEY=value` to be safe across loaders.
 
+- [ ] **`init()` throws on every page load with no active match.** **[verified]**
+  `public/index.js` (`init`, ~L257): `findActiveMatch()` returns `undefined` when
+  there is no active match, then `if (activeMatch.phase === "lobby")` dereferences
+  `undefined` → `TypeError` (unhandled promise rejection on every normal load).
+  The landing overlay still opens (called earlier), so it's latent, but it spams the
+  console and will break anything added after it. Fix: `activeMatch?.phase`.
 
-  - [ ] Decide run granularity: currently one `runs` row per *session*
-        (`createMatch` only creates one when `!session.runId`), reused across matches.
-        Per-match rows would mean creating a run per player at join/start instead.
-  - [*] Decide how a draw counts — today it records as a loss for the caller. ME: Doesn't record
+- [ ] **Forfeits never record a win/loss.** **[verified]**
+  `controllers/gameController.ts` (`forfeitMatch`) broadcasts the finished state but
+  never calls `updateRun`. Forfeiting a single-player match leaves the run at
+  `0 battles / 0W / 0L`; in multiplayer neither the forfeiter's loss nor the
+  opponent's win is recorded. Fix: on a successful forfeit, resolve the neutral
+  outcome (`p1_forfeit`/`p2_forfeit`) to per-seat results and call `updateRun` for
+  both `getRunIds()` seats, the same way `playRound` does on a terminal outcome.
 
-- [ ] **Single-player endpoints can corrupt a multiplayer match.**
-  `engine.startBattle` never checks the mode, so `POST /api/matches/:id/battle/start`
-  on a multi match overwrites seat p2 with a computer (`domain/diceGameEngine.ts`).
-  Guard with `mode !== 'single' → error`. Related: either player can
-  `POST /battle/reset` mid-duel and yank their opponent to the lobby with no
-  confirmation — consider requiring the match to be `finished`, or both players' consent.
+- [ ] **`npm run build` fails.** **[verified]**
+  `npx tsc --noEmit` errors with TS7016 — no declaration file for
+  `better-sqlite3-session-store` (`middleware/sessionParser.ts:2`). The dev server
+  works because `tsx` skips type-checking, but the build script is broken. Fix: add a
+  `declare module 'better-sqlite3-session-store';` ambient declaration (e.g. in a
+  new `*.d.ts`), or install types if they exist.
 
-## Auth / sessions
+## Medium impact
 
-- [ ] **Guest IDs can collide with real user IDs.**
-  `controllers/meController.ts` (`getLoggedUser`): guest id =
-  `Number(customAlphabet('0123456789', 10)())` — leading zeros produce small numbers
-  that can equal a real autoincrement user id, giving the guest that user's
-  `user:<id>` player token (and their stats via `getUserStats`). Give guests a
-  distinct token shape instead (e.g. keep them on `sid:<sessionID>` — note the
-  `playerToken` doc comment already claims this happens, but it doesn't).
+- [ ] **Single-player matches reconnect as multiplayer.** **[verified]**
+  `GET /api/match/active` (`controllers/matchController.ts`, `findActiveMatch`)
+  returns an in-progress single match but no `mode`, and `public/index.js`
+  (`findActiveMatch`) hardcodes `resetMatchContext({ mode: 'multi', ... })`. On reload
+  a single-player game renders in multiplayer mode (wrong "Opponent" label, the
+  restart-request dialog instead of instant reset, forfeit semantics, etc.). Fix:
+  return `mode` from the active endpoint and use it on the client; only `connectSocket`
+  for multi.
 
-- [ ] **`joinMatch` rejects sessions without a `userId` with a misleading 500.**
-  `controllers/matchController.ts`: "Unexpected server error. Please clear browser
-  cache." It only works today because the SPA calls `/api/auth/me` first (which mints
-  the guest id). Mint the guest session here too (or drop the check), and fix the
-  catch block: `res.status(500).json({message: error})` serializes an Error to `{}`.
+- [ ] **Auth error messages are swallowed in the landing modal.** **[verified]**
+  `public/js/landing.js` login/register handlers read `data.error`, but the auth
+  controllers return `{ message }` (e.g. `"Username already in use."`,
+  `"Invalid credentials"`). Users always see the generic fallback. Fix:
+  `data.message || data.error`. (`public/stats.js` already reads both — copy that.)
 
-- [*] **`getUserStats` lets guests through.**
-  Guests have a `session.userId`, so they get an empty runs list instead of 401.
-  Check `session.isGuest`. Fixed: `requireAuth` middleware on the route; stats page
-  now shows a sign-in prompt on 401 instead of a zeroed dashboard.
+- [ ] **Empty/abandoned runs inflate stats.** **[verified]**
+  `startBattle` and `joinMatch` eagerly insert a `runs` row per new match (keyed by a
+  new `matchId`); abandoned or forfeited matches leave the row at 0 battles
+  (audit DB: 7 of 20 runs were empty). `public/stats.js` counts every run as a
+  "Match" and renders empty history bars. Fix: create the run lazily on the first
+  recorded result, or exclude `total_battles = 0` runs from the matches count/history.
 
-- [ ] **Session hardening.**
-  `server.ts`: hardcoded `'keyboard cat'` secret, missing `saveUninitialized`
-  (the deprecation warning in the server logs), default MemoryStore. Fine for dev;
-  must change before any deployment.
+## Code health / cleanup
 
-## Networking / lifecycle
+- [ ] **Verbose SQL logging on every request.** `middleware/sessionParser.ts:6` opens
+  the session DB with `{ verbose: console.log }`, dumping every SQL statement to the
+  server log (visible at startup and on each request). Drop it or gate behind a debug flag.
 
-- [ ] **The WS endpoint is unauthenticated.**
-  `services/wsManager.ts` (`setupWebSocketServer`): any `matchId` + `token` pair from
-  the query string is accepted, and tokens are guessable (`user:<sequential id>`).
-  Anyone can watch any match or receive another player's perspective. Validate the
-  token against the session (e.g. read the session cookie during the WS upgrade).
+- [ ] **Stray/dead code.**
+  - `services/wsManager.ts:24` — leftover `console.log('on close')`.
+  - `services/guestManager.ts` is entirely unused (only commented references in
+    `meController.ts`) and is gitignored ("Class practice"), so it isn't in the repo.
+    `mintGuestToken` no longer mints an id — it just sets `isGuest`. Remove the dead
+    `GuestManager` and the unused `customAlphabet` import in `meController.ts`.
+  - `connectSocket(matchId, token)` never uses `token` (the server derives it from the
+    session) — drop the param or the values threaded through `index.js`.
+  - `clearRuns.js` is a destructive one-off (`DELETE FROM runs`) sitting at repo root —
+    move to a `scripts/` dir or document it.
 
-- [ ] **Matches and invite codes leak forever.**
-  `services/matchManager.ts`: `deleteMatch` is never called; the `matches` and
-  `inviteToMatch` maps grow unboundedly. Same for empty client sets in
-  `wsManager.matchClients`. Add cleanup on match finish + a TTL sweep.
+- [ ] **Rate-limit comment is wrong.** `routes/authRoute.ts` says "100 requests" but
+  `limit: 10`. Login and register also share one IP-keyed limiter (10 combined
+  attempts / 15 min) — confirm that's intended.
 
-## Code health
+- [ ] **DB path is hardcoded in one place.** `db/db.ts` always opens `'database.db'`,
+  while `initDatabase.ts` honours `DATABASE_PATH`. Make `db/db.ts` read the same env
+  var so the path can be overridden consistently.
 
-- [ ] **`express.d.ts` references a type that doesn't exist.**
-  Declares `engine?: DiceGameEngine` but the import is `Engine`, so `req.engine` is
-  effectively untyped; controllers also use `req.engine` without a guard (safe only
-  because the `loadMatch` middleware runs first — worth an explicit check or a typed
-  helper).
+- [ ] **Schema hardening (documented, intentional).** `initDatabase.ts` notes it:
+  `users.username` has no `UNIQUE` constraint (enforced only in app code), and
+  `runs.user_id` has no FK to `users(id)`. Tighten before any real deployment.
 
-- [ ] **Duplicate hero sources.** `data/heroes.ts` vs `db/heroes.ts` — only the db one
-  is used by `matchManager`. Delete the unused one and the stale imports at the top
-  of `routes/diceGameRoutes.ts`.
+## Housekeeping from this audit
 
-- [ ] **Leftover server `console.log`s.** `services/wsManager.ts` ("broadcasting"),
-  `controllers/gameController.ts` (`getAllHeroes` logs every matchId).
-
-- [*] **Combat log `aria-live` spam.** `public/index.html`: the log text mutates every
-  24 ms while typing, so screen readers re-announce partial text. Announce the full
-  line once (e.g. a visually-hidden mirror node updated on `finishTyping`).
-  Fixed: visually-hidden `#combat-log-announcer` live region outside the aria-hidden
-  panel; `narrateRound`/`showVerdict` append each full line once.
+- [ ] Remove the test users left in `database.db` by this audit: `check_26819`
+  (id 10) and `recon_7017` (id 11) and their `runs` rows. (Deletion was intentionally
+  not performed automatically.)
 
 ## Known limitation (not a bug)
 
-- Two tabs in the same browser share a session token, so you can't seat both sides
-  of a match locally without an incognito window.
+- Two tabs in the same browser share a session token, so you can't seat both sides of
+  a match locally without an incognito window.
 
 ---
 
-## Fixed since the audit
+## Verified working during this audit
 
-- Join broadcast sent the joiner's perspective to everyone (host seat flip) —
-  per-token broadcast in `matchController.joinMatch`.
-- `resetBattle` kept stale committed rolls — `resetPlayer` now clears `rolled`/`rolls`.
-- Hero-grid clicks ran single-player render logic during multiplayer — unified
-  render pipeline (`public/js/render.js`).
-- Roll button dead-ended when a multiplayer duel finished / stayed disabled after a
-  failed roll — action-button matrix + error re-enable.
-- Hardcoded `ws://localhost:3000` and reconnect loop on intentional disconnects —
-  `public/js/socket.js`.
-- `checkAuth()` failure (`false`) crashed `init()` via destructuring — guarded.
-- Dead polling code, mirrored state variables, frontend debug logs — removed in the
-  modular refactor.
-- Engine errors returned as 500 for start/round — now 404/409.
+- Single-player: create → heroes → start → rounds → finish; win recorded to `runs`
+  for a logged-in user.
+- Multiplayer: create lobby → both seats join by invite → both select heroes →
+  commit/resolve round flow (one roll per seat, idempotent double-submit, resolves
+  only when both have rolled) → forfeit ends the match.
+- Auth: register, duplicate-register rejection, bad-login rejection, guest token
+  minting via `/api/auth/me`, `requireAuth` gating `/stats`.
+
+## Resolved since the previous (2026-06-10) audit
+
+- Session hardening: SQLite-backed session store, `SESSION_SECRET`/`_OLD` rotation,
+  `httpOnly`/`sameSite`/`secure`-in-prod cookie, renamed cookie, rolling expiry
+  (note: secret only takes effect once `.env` is actually loaded — see High impact).
+- WS endpoint authenticated: origin allow-list + `sessionParser` on upgrade +
+  participant check (`getState(token).youAre`) before subscribing.
+- Match lifecycle: `MatchManager` TTL sweep + `deleteMatch` closing WS clients.
+- Single-player mode guard added (`startBattle` returns `NOT_SINGLE_PLAYER`).
+- Multiplayer stats recorded per seat via `getRunIds()` + neutral outcome in `playRound`.
+- Single-player rematch reuses the run instead of creating a new one each time.
+- `requireAuth` middleware gates `/api/auth/me/stats`; stats page shows a sign-in prompt.
+- Combat-log `aria-live` spam fixed via the `#combat-log-announcer` mirror node.

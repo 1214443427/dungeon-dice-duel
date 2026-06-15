@@ -21,7 +21,7 @@ class WsManager {
         ws.on('close', ()=>{
             this.unsubscribe(matchId, ws)
             //set up a leave state in the game engine.
-            console.log('on close')
+            // console.log('on close')
             const engine = matchManager.getMatch(matchId);
             if(engine){
                 const stillConnected = [...(this.matchClients.get(matchId) ?? [])]
@@ -78,7 +78,7 @@ export function setupWebSocketServer(httpServer: Server){
     httpServer.on('upgrade', (req, socket, head)=>{
         const url = new URL(req.url!, `http://${req.headers.host}`)
         if(url.pathname !== '/ws') { socket.destroy(); return}
-        
+
         const allowed = new Set([process.env.APP_ORIGIN ?? 'http://localhost:3000']);
         if (!allowed.has(req.headers.origin ?? '')) { socket.destroy(); return; }
 

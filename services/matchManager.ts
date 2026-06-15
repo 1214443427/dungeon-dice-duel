@@ -71,6 +71,10 @@ export class MatchManager {
         return match?.engine
     }
 
+    getInviteCode(matchId: string): string | undefined {
+        return this.matches.get(matchId)?.inviteCode
+    }
+
     deleteMatch(matchId: string) {
         const match = this.matches.get(matchId)
         if(match){

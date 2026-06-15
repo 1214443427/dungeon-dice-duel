@@ -181,6 +181,15 @@ async function forfeitMatch() {
   }
 }
 
+async function findActiveMatch(){
+  const data = await api.getActiveMatchId()
+  if(data && data.activeGameFound && playerToken){
+    resetMatchContext({ mode: 'multi', matchId: data.matchId });
+    connectSocket(data.matchId, playerToken)
+    return data
+  }
+}
+
 // ===== Game control wiring =====
 
 heroesGrid.addEventListener('click', (e) => {
@@ -245,7 +254,15 @@ async function init() {
   renderGreeting(name);
   showHideMenuItems(name);
   reflectAuthState(name);
-  openOverlay();
+  const activeMatch = await findActiveMatch()
+  if(!activeMatch){
+    openOverlay();
+  }
+  if(activeMatch?.phase === "lobby"){
+    // console.log(activeMatch)
+    openOverlay();
+    showInviteCode(activeMatch.inviteCode)
+  }
 }
 
 init();
