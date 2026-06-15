@@ -60,7 +60,9 @@ export async function loginUser(req: Request<unknown, unknown,
                 const matchingPassword = await bcrypt.compare(password, result.data.password)
                 if(matchingPassword){
                     await regenerate(req);
-                    session.userId = result.data.id
+                    // regenerate() replaced req.session with a fresh object — write to
+                    // req.session, not the `session` captured before regeneration.
+                    req.session.userId = result.data.id
                     req.session.isGuest = false;
                     return res.json({ "message": "Logged in" })
                 }else{

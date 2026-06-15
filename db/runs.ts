@@ -87,7 +87,7 @@ type GetRunsResult =
 
 export function getRunsByUserId(userId: number):GetRunsResult {
     const query = db.prepare(`
-        SELECT * FROM runs WHERE user_id = ?
+        SELECT * FROM runs WHERE user_id = ? AND total_battles > 0
         `)
      try{
         const result = query.all(userId)

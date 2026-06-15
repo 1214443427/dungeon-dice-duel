@@ -11,96 +11,84 @@ against the running server during this audit.
 
 ## High impact
 
-- [ ] **`.env` is never loaded — sessions are signed with the insecure dev fallback.** **[verified]**
-  Nothing loads `.env`: no `dotenv`, no `--env-file`, no `process.loadEnvFile()`
-  (start script is just `npx tsx watch server.ts`). So `SESSION_SECRET`,
-  `NODE_ENV`, `APP_ORIGIN`, `DATABASE_PATH` are all undefined at runtime, and
-  `middleware/sessionParser.ts` falls back to `["dev-only-insecure-secret"]`.
-  Anyone who knows that string can forge session cookies. Fix: load the env file
-  (`import 'dotenv/config'` + dependency, or run via `tsx --env-file=.env` /
-  `node --env-file`). Also the file uses `KEY = value` with spaces around `=` —
-  switch to `KEY=value` to be safe across loaders.
+- [x] **`.env` is never loaded — sessions are signed with the insecure dev fallback.**
+  FIXED (2026-06-14): `import 'dotenv/config'` added as the first line of `server.ts`
+  (must precede `sessionParser`/`wsManager`, which read `process.env` at module load).
+  Verified the real `SESSION_SECRET` is now loaded. The `KEY = value` spacing in `.env`
+  parses fine under dotenv, so it was left as-is.
 
-- [ ] **`init()` throws on every page load with no active match.** **[verified]**
-  `public/index.js` (`init`, ~L257): `findActiveMatch()` returns `undefined` when
-  there is no active match, then `if (activeMatch.phase === "lobby")` dereferences
-  `undefined` → `TypeError` (unhandled promise rejection on every normal load).
-  The landing overlay still opens (called earlier), so it's latent, but it spams the
-  console and will break anything added after it. Fix: `activeMatch?.phase`.
+- [x] **`init()` throws on every page load with no active match.**
+  FIXED: `public/index.js` now uses `activeMatch?.phase`.
 
-- [ ] **Forfeits never record a win/loss.** **[verified]**
-  `controllers/gameController.ts` (`forfeitMatch`) broadcasts the finished state but
-  never calls `updateRun`. Forfeiting a single-player match leaves the run at
-  `0 battles / 0W / 0L`; in multiplayer neither the forfeiter's loss nor the
-  opponent's win is recorded. Fix: on a successful forfeit, resolve the neutral
-  outcome (`p1_forfeit`/`p2_forfeit`) to per-seat results and call `updateRun` for
-  both `getRunIds()` seats, the same way `playRound` does on a terminal outcome.
+- [x] **Forfeits never record a win/loss.**
+  FIXED: `controllers/gameController.ts` (`forfeitMatch`) now calls `updateRun` for both
+  `getRunIds()` seats. Note: the original fix recorded the winner as a *loss* too — the
+  p2 branch compared `result === 'p2_forfeit'` (copy-paste); corrected to
+  `result === 'p1_forfeit'`. Verified: forfeiter 0W/1L, opponent 1W/0L.
 
-- [ ] **`npm run build` fails.** **[verified]**
-  `npx tsc --noEmit` errors with TS7016 — no declaration file for
-  `better-sqlite3-session-store` (`middleware/sessionParser.ts:2`). The dev server
-  works because `tsx` skips type-checking, but the build script is broken. Fix: add a
-  `declare module 'better-sqlite3-session-store';` ambient declaration (e.g. in a
-  new `*.d.ts`), or install types if they exist.
+- [x] **`npm run build` fails.**
+  FIXED (2026-06-14): added a typed ambient declaration in
+  `better-sqlite3-session-store.d.ts` (and un-ignored it in `.gitignore`, alongside
+  `express.d.ts`). `tsc` now exits 0.
 
 ## Medium impact
 
-- [ ] **Single-player matches reconnect as multiplayer.** **[verified]**
-  `GET /api/match/active` (`controllers/matchController.ts`, `findActiveMatch`)
-  returns an in-progress single match but no `mode`, and `public/index.js`
-  (`findActiveMatch`) hardcodes `resetMatchContext({ mode: 'multi', ... })`. On reload
-  a single-player game renders in multiplayer mode (wrong "Opponent" label, the
-  restart-request dialog instead of instant reset, forfeit semantics, etc.). Fix:
-  return `mode` from the active endpoint and use it on the client; only `connectSocket`
-  for multi.
+- [x] **Single-player matches reconnect as multiplayer.**
+  FIXED: `controllers/matchController.ts` (`findActiveMatch`) now returns
+  `activeGameFound: false` when `engine.getMode() !== "multi"`, so single-player matches
+  are no longer auto-reconnected and the client's hardcoded `mode:'multi'` never applies
+  to them. Verified an in-progress single match returns not-found.
 
-- [ ] **Auth error messages are swallowed in the landing modal.** **[verified]**
-  `public/js/landing.js` login/register handlers read `data.error`, but the auth
-  controllers return `{ message }` (e.g. `"Username already in use."`,
-  `"Invalid credentials"`). Users always see the generic fallback. Fix:
-  `data.message || data.error`. (`public/stats.js` already reads both — copy that.)
+- [x] **Auth error messages are swallowed in the landing modal.**
+  FIXED: `public/js/landing.js` now reads `data.message` in both the login handler and
+  the register handler (the register one initially still read `data.error` — corrected
+  2026-06-14), so server messages like `"Username already in use."` /
+  `"Invalid credentials"` now surface.
 
-- [ ] **Empty/abandoned runs inflate stats.** **[verified]**
-  `startBattle` and `joinMatch` eagerly insert a `runs` row per new match (keyed by a
-  new `matchId`); abandoned or forfeited matches leave the row at 0 battles
-  (audit DB: 7 of 20 runs were empty). `public/stats.js` counts every run as a
-  "Match" and renders empty history bars. Fix: create the run lazily on the first
-  recorded result, or exclude `total_battles = 0` runs from the matches count/history.
+- [x] **Empty/abandoned runs inflate stats.**
+  FIXED (chosen approach: filter, don't delete): `db/runs.ts` (`getRunsByUserId`) now
+  selects `... AND total_battles > 0`, so abandoned/drawn runs (0 battles, nothing
+  recorded) are excluded from the matches count and history. A note on `public/stats.html`
+  explains that only win/loss matches are recorded. Rows still accumulate in the DB, but
+  that's acceptable for this app's scale.
 
 ## Code health / cleanup
 
-- [ ] **Verbose SQL logging on every request.** `middleware/sessionParser.ts:6` opens
-  the session DB with `{ verbose: console.log }`, dumping every SQL statement to the
-  server log (visible at startup and on each request). Drop it or gate behind a debug flag.
+- [x] **Verbose SQL logging on every request.** FIXED: `middleware/sessionParser.ts`
+  opens the session DB without `{ verbose: console.log }`.
 
-- [ ] **Stray/dead code.**
-  - `services/wsManager.ts:24` — leftover `console.log('on close')`.
+- [x] **Leftover `console.log('on close')`** in `services/wsManager.ts` — commented out.
+
+- [x] **Rate-limit comment is wrong.** FIXED: `routes/authRoute.ts` comment now matches
+  `limit: 10`. (Login and register still share one IP-keyed limiter — 10 combined
+  attempts / 15 min; left as-is, presumed intended.)
+
+- [x] **DB path is hardcoded.** FIXED: `db/db.ts` now reads
+  `process.env.DATABASE_PATH ?? 'database.db'`, consistent with `initDatabase.ts`.
+
+- [ ] **Remaining dead code (minor).**
   - `services/guestManager.ts` is entirely unused (only commented references in
-    `meController.ts`) and is gitignored ("Class practice"), so it isn't in the repo.
-    `mintGuestToken` no longer mints an id — it just sets `isGuest`. Remove the dead
-    `GuestManager` and the unused `customAlphabet` import in `meController.ts`.
+    `meController.ts`) and is gitignored ("Class practice"). `mintGuestToken` no longer
+    mints an id — it just sets `isGuest`. Remove the dead `GuestManager` and the unused
+    `customAlphabet` import in `meController.ts`.
   - `connectSocket(matchId, token)` never uses `token` (the server derives it from the
     session) — drop the param or the values threaded through `index.js`.
   - `clearRuns.js` is a destructive one-off (`DELETE FROM runs`) sitting at repo root —
     move to a `scripts/` dir or document it.
 
-- [ ] **Rate-limit comment is wrong.** `routes/authRoute.ts` says "100 requests" but
-  `limit: 10`. Login and register also share one IP-keyed limiter (10 combined
-  attempts / 15 min) — confirm that's intended.
-
-- [ ] **DB path is hardcoded in one place.** `db/db.ts` always opens `'database.db'`,
-  while `initDatabase.ts` honours `DATABASE_PATH`. Make `db/db.ts` read the same env
-  var so the path can be overridden consistently.
-
-- [ ] **Schema hardening (documented, intentional).** `initDatabase.ts` notes it:
-  `users.username` has no `UNIQUE` constraint (enforced only in app code), and
-  `runs.user_id` has no FK to `users(id)`. Tighten before any real deployment.
+- [~] **Schema hardening.** `initDatabase.ts` now declares `users.username` `UNIQUE`
+  and `runs.user_id REFERENCES users(id)` (initial edit had invalid SQLite syntax —
+  `UNIQUE`/`FOREIGN KEY` clauses were malformed and crashed init; corrected 2026-06-14).
+  Caveats: `CREATE TABLE IF NOT EXISTS` only applies to a fresh DB, so the existing
+  `database.db` keeps the old schema until migrated/recreated; and the FK isn't enforced
+  unless the connection sets `PRAGMA foreign_keys = ON` (off by default).
 
 ## Housekeeping from this audit
 
-- [ ] Remove the test users left in `database.db` by this audit: `check_26819`
-  (id 10) and `recon_7017` (id 11) and their `runs` rows. (Deletion was intentionally
-  not performed automatically.)
+- [ ] Remove the test users left in `database.db` by API testing (and their `runs` rows):
+  `check_26819` (10), `recon_7017` (11), `sess_6419` (13), `ffa_14610` (14),
+  `ffb_2568` (15), `logintest_21831` (16), `fix_a_14317` (17), `fix_b_28261` (18).
+  Deletion was intentionally not performed automatically.
 
 ## Known limitation (not a bug)
 
@@ -121,6 +109,13 @@ against the running server during this audit.
 
 ## Resolved since the previous (2026-06-10) audit
 
+- **Login never persisted the session (sessions "thrown out").** `loginUser`
+  (`controllers/authController.ts`) captured `const session = req.session` before
+  `await regenerate(req)`, which swaps in a fresh session object; it then wrote
+  `userId` to the stale, discarded session. The new cookie's session got `isGuest:false`
+  but no `userId`, so `/api/auth/me` reported logged-out. Register was unaffected
+  (it used `req.session` directly). FIXED (2026-06-14): write `req.session.userId`
+  after `regenerate`. Verified login now persists.
 - Session hardening: SQLite-backed session store, `SESSION_SECRET`/`_OLD` rotation,
   `httpOnly`/`sameSite`/`secure`-in-prod cookie, renamed cookie, rolling expiry
   (note: secret only takes effect once `.env` is actually loaded — see High impact).

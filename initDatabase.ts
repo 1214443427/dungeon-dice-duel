@@ -9,15 +9,14 @@ const DB_PATH = process.env.DATABASE_PATH ?? 'database.db';
 /**
  * Create the application schema and seed the static hero roster.
  *
- * Mirrors the live schema exactly (heroes / users / runs). It is idempotent:
- * every statement uses `IF NOT EXISTS` / `INSERT OR IGNORE`, so re-running never
- * drops data and never trips the UNIQUE `heroes.name` constraint.
+ * Idempotent: every statement uses `IF NOT EXISTS` / `INSERT OR IGNORE`, so
+ * re-running never drops data and never trips a UNIQUE constraint.
  *
- * NOTE — kept faithful to the current DB on purpose. Two things you may want to
- * tighten later (they change the structure, so they're left as-is here):
- *   - `users.username` is not UNIQUE; uniqueness is enforced in app code
- *     (db/auth.ts -> createNewUser). A `UNIQUE` constraint would be safer.
- *   - `runs.user_id` has no FOREIGN KEY referencing `users(id)`.
+ * NOTE — `CREATE TABLE IF NOT EXISTS` only applies to a *fresh* database. The
+ * `UNIQUE` on `users.username` and the `runs.user_id -> users(id)` foreign key
+ * below take effect on new DBs only; an existing `database.db` keeps its old
+ * schema until migrated (or recreated). The FK is also declarative unless the
+ * connection enables `PRAGMA foreign_keys = ON` (off by default in SQLite).
  */
 export function initDatabase(dbPath: string = DB_PATH): void {
     const db: DatabaseType = new Database(dbPath);
@@ -35,14 +34,14 @@ export function initDatabase(dbPath: string = DB_PATH): void {
             CREATE TABLE IF NOT EXISTS users (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 full_name TEXT NOT NULL,
-                username TEXT NOT NULL,
+                username TEXT NOT NULL UNIQUE,
                 password TEXT NOT NULL,
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                user_id INTEGER NOT NULL,
+                user_id INTEGER NOT NULL REFERENCES users(id),
                 total_battles INTEGER DEFAULT 0,
                 wins INTEGER DEFAULT 0,
                 losses INTEGER DEFAULT 0,

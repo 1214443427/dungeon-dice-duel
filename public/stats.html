@@ -21,6 +21,9 @@
 
     <main class="layout stats-main">
       <p class="stats-kicker">&#9884; Battle Record &#9884;</p>
+      <p class="stats-card__hint" data-requires-auth>
+        Only matches decided by a win or loss are recorded — abandoned and drawn matches aren&rsquo;t counted.
+      </p>
 
       <!-- Shown instead of the dashboard when /api/auth/me/stats returns 401. -->
       <section class="stats-card stats-signin" id="stats-signin" hidden>

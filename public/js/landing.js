@@ -169,7 +169,7 @@ export function setupLanding({ onSinglePlayer, onCreateLobby, onJoinLobby, onLog
       if (res.ok) {
         window.location.reload();
       } else {
-        modalLoginStatus.textContent = data.error || 'Login failed. Please try again.';
+        modalLoginStatus.textContent = data.message || 'Login failed. Please try again.';
         submitBtn.disabled = false;
       }
     } catch (error) {
@@ -199,7 +199,7 @@ export function setupLanding({ onSinglePlayer, onCreateLobby, onJoinLobby, onLog
       if (res.ok) {
         window.location.reload();
       } else {
-        modalRegisterStatus.textContent = data.error || 'Registration failed. Please try again.';
+        modalRegisterStatus.textContent = data.message || 'Registration failed. Please try again.';
         submitBtn.disabled = false;
       }
     } catch (error) {

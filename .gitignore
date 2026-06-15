@@ -33,6 +33,7 @@ guestManager.ts
 !public/*.js
 !public/js/*.js
 !express.d.ts
+!better-sqlite3-session-store.d.ts
 
 # ---- Editor / OS cruft ----
 .vscode/

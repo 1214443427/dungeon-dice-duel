@@ -200,7 +200,7 @@ export function createGameController(matches: MatchManager) {
                 if(p1RunId){
                     updateRun(p1RunId, result === 'p2_forfeit')
                 }if(p2RunId){
-                    updateRun(p2RunId, result === 'p2_forfeit')
+                    updateRun(p2RunId, result === 'p1_forfeit')
                 }
                 wsManager.broadcast(matchId, (token)=>engine.getState(token, true))
                 return res.json(engine.getState(playerToken(req), true))
