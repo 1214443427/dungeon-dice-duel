@@ -79,8 +79,14 @@ export function setupWebSocketServer(httpServer: Server){
         const url = new URL(req.url!, `http://${req.headers.host}`)
         if(url.pathname !== '/ws') { socket.destroy(); return}
 
-        const allowed = new Set([process.env.APP_ORIGIN ?? 'http://localhost:3000']);
-        if (!allowed.has(req.headers.origin ?? '')) { socket.destroy(); return; }
+        const allowed = new Set(
+            (process.env.APP_ORIGIN ?? 'http://localhost:3000').split(',').map(s => s.trim())
+        );
+        if (!allowed.has(req.headers.origin ?? '')) {
+            socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
+            socket.destroy();
+            return;
+        }
 
         sessionParser(req as any, {} as any, ()=>{
             const session = (req as any).session
