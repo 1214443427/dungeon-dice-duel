@@ -31,4 +31,5 @@ jobs:
               Failed|Cancelled|TimedOut) break;;
             esac
           done
-          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query '[StandardOutputContent, StandardErrorContent]' --output text [ "$STATUS" = Success ]
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "$INSTANCE_ID" --query '[StandardOutputContent, StandardErrorContent]' --output text 
+          [ "$STATUS" = Success ]
